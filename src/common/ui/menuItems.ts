@@ -5,7 +5,7 @@ import { Filter } from "lucide-react";
 import { Globe, MapPin, UserX } from "lucide-react";
 
 import { canSee, type Access, type OptInSection, type Section } from "@/pages/staff/staff-api";
-import { PhoneCall } from "lucide-react";
+import { PhoneCall, ShieldBan } from "lucide-react";
 
 /**
  * The sidebar, grouped by the job a staff member is doing. `roles` limits an
@@ -114,6 +114,14 @@ const ALL_GROUPS: MenuGroup[] = [
       },
       { icon: Target, label: "Prospects", path: "/prospects", description: "Businesses to bring onto TradelyX, contacted one at a time", roles: ["admin", "country_admin", "agent"], section: "growth" },
       { icon: Megaphone, label: "Outreach", path: "/outreach", description: "Ready-made emails that get people to finish setting up", roles: ["admin"], section: "growth" },
+      {
+        icon: ShieldBan,
+        label: "Automated contact",
+        path: "/automated-contact",
+        description: "When AI agents may call, WhatsApp or text people, the do-not-contact list, and every decision",
+        roles: ["admin"],
+        optIn: "outreach",
+      },
       { icon: Mail, label: "Direct email", path: "/emails", description: "Write to one person or a hand-picked list, and the send history", roles: ["admin"], section: "growth" },
       { icon: BellIcon, label: "Push notifications", path: "/notifications", description: "Broadcast in-app notifications", roles: ["admin"], section: "growth" },
     ],
@@ -134,11 +142,12 @@ export const isStaffRole = (role?: string | null): role is StaffRole =>
  * show by role). `conversationReview`: the layout has confirmed this person
  * may review conversations and the feature is on; opt-in items need it.
  * `leadReview`: GET /lead-review/me answered `access: true` (false while loading).
+ * `outreach`: an admin holding "outreach" by name (canManageOutreach).
  */
-export const getMenuGroups = (role?: string | null, access?: Access, conversationReview = false, leadReview = false): MenuGroup[] => {
+export const getMenuGroups = (role?: string | null, access?: Access, conversationReview = false, leadReview = false, outreach = false): MenuGroup[] => {
   if (!isStaffRole(role)) return [];
   const sectionOk = (i: MenuItem) => role === "agent" || !i.section || canSee(access, i.section, i.sensitive);
-  const optInOk = (i: MenuItem) => !i.optIn || (i.optIn === "conversations" && conversationReview);
+  const optInOk = (i: MenuItem) => !i.optIn || (i.optIn === "conversations" && conversationReview) || (i.optIn === "outreach" && outreach);
   const leadReviewOk = (i: MenuItem) => !i.leadReview || leadReview;
   return ALL_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => (!i.roles || i.roles.includes(role)) && sectionOk(i) && optInOk(i) && leadReviewOk(i)) })).filter(
     (g) => g.items.length

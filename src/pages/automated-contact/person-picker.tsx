@@ -5,10 +5,20 @@ import { Search, X } from "lucide-react";
 import { useSearchCompliancePeopleQuery, type PersonMatch } from "./compliance-api";
 import { useWatchRefusal } from "./refusal";
 
+/** Small tag that sets an unfinished signup apart from an account */
+function SignupTag() {
+  return <span className="ml-1.5 inline-flex shrink-0 items-center rounded-full bg-attention-soft px-1.5 py-px align-middle text-[10.5px] font-semibold text-attention-deep">Unfinished signup</span>;
+}
+
+const nameOf = (p: PersonMatch) => p.name || p.email || (p.type === "pending_registration" ? "Unnamed signup" : "Unnamed account");
+
 /**
- * Find a TradelyX account by name or email (GET /compliance/admin/people, never
- * by phone). Shows only the masked number. Used to add a do-not-contact entry
- * and to filter the decision log by person.
+ * Find a person by name or email (GET /compliance/admin/people, never by
+ * phone): accounts and unfinished signups, accounts first. Shows only the
+ * masked number. Used to filter the decision log by person and, with
+ * `accountsOnly`, to add a do-not-contact entry (that endpoint takes a user id
+ * or a phone, never a signup id, so signups are left out and staff are told to
+ * type the number instead).
  */
 export default function PersonPicker({
   id,
@@ -17,6 +27,7 @@ export default function PersonPicker({
   placeholder = "Search by name or email",
   invalid,
   describedBy,
+  accountsOnly = false,
 }: {
   id: string;
   value: PersonMatch | null;
@@ -24,18 +35,24 @@ export default function PersonPicker({
   placeholder?: string;
   invalid?: boolean;
   describedBy?: string;
+  accountsOnly?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   useDebounce(() => setDebounced(query.trim()), 300, [query]);
   const { data: matches, isFetching, error } = useSearchCompliancePeopleQuery(debounced, { skip: value !== null || debounced.length < 2 });
   useWatchRefusal(error);
+  const shown = accountsOnly ? matches?.filter((m) => m.type === "user") : matches;
+  const hiddenSignups = (matches?.length ?? 0) - (shown?.length ?? 0);
 
   if (value) {
     return (
       <div className="flex items-center justify-between gap-3 rounded-xl bg-brand-50/70 px-3 py-2 ring-1 ring-inset ring-brand-200">
         <span className="min-w-0">
-          <span className="block truncate text-[13.5px] font-semibold text-ink">{value.name || value.email || "Unnamed account"}</span>
+          <span className="flex min-w-0 items-center">
+            <span className="truncate text-[13.5px] font-semibold text-ink">{nameOf(value)}</span>
+            {value.type === "pending_registration" && <SignupTag />}
+          </span>
           <span className="block truncate text-[12px] text-ink-soft">{[value.email, value.phoneMasked ?? "No readable phone number"].filter(Boolean).join(" · ")}</span>
         </span>
         <button
@@ -74,17 +91,28 @@ export default function PersonPicker({
             <li className="px-3 py-2.5 text-[13px] text-ink-faint">Searching…</li>
           ) : error ? (
             <li className="px-3 py-2.5 text-[13px] text-danger-deep">Couldn't search. Try again.</li>
-          ) : !matches?.length ? (
-            <li className="px-3 py-2.5 text-[13px] text-ink-faint">No account matches that name or email.</li>
           ) : (
-            matches.map((m) => (
-              <li key={m.id}>
-                <button type="button" onClick={() => onChange(m)} className="block w-full cursor-pointer px-3 py-2 text-left hover:bg-paper">
-                  <span className="block truncate text-[13.5px] font-medium text-ink">{m.name || m.email || "Unnamed account"}</span>
-                  <span className="block truncate text-[12px] text-ink-soft">{[m.email, m.phoneMasked].filter(Boolean).join(" · ")}</span>
-                </button>
-              </li>
-            ))
+            <>
+              {!shown?.length && (
+                <li className="px-3 py-2.5 text-[13px] text-ink-faint">{accountsOnly ? "No account matches that name or email." : "No account or signup matches that name or email."}</li>
+              )}
+              {shown?.map((m) => (
+                <li key={`${m.type}:${m.id}`}>
+                  <button type="button" onClick={() => onChange(m)} className="block w-full cursor-pointer px-3 py-2 text-left hover:bg-paper">
+                    <span className="flex min-w-0 items-center">
+                      <span className="truncate text-[13.5px] font-medium text-ink">{nameOf(m)}</span>
+                      {m.type === "pending_registration" && <SignupTag />}
+                    </span>
+                    <span className="block truncate text-[12px] text-ink-soft">{[m.email, m.phoneMasked].filter(Boolean).join(" · ")}</span>
+                  </button>
+                </li>
+              ))}
+              {hiddenSignups > 0 && (
+                <li className="border-t border-rule px-3 py-2.5 text-[12px] text-ink-soft">
+                  {hiddenSignups === 1 ? "1 unfinished signup also matches." : `${hiddenSignups} unfinished signups also match.`} To add a signup, choose "A phone number" and type their number.
+                </li>
+              )}
+            </>
           )}
         </ul>
       )}

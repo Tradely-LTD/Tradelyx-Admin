@@ -123,7 +123,18 @@ export type DecisionFilters = {
   limit: number;
 };
 
-export type PersonMatch = { id: string; name: string | null; email: string | null; phoneMasked: string | null };
+/**
+ * A match from GET /compliance/admin/people: an account or an unfinished
+ * signup (pending registration). `id` is the user id or the pending
+ * registration id, depending on `type`. Accounts come first.
+ */
+export type PersonMatch = {
+  type: "user" | "pending_registration";
+  id: string;
+  name: string | null;
+  email: string | null;
+  phoneMasked: string | null;
+};
 
 export type AddDncBody = ({ userId: string } | { phone: string }) & { kind: DncKind; reason: string; campaign?: string };
 

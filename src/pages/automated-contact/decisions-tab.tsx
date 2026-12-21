@@ -16,7 +16,7 @@ import { useWatchRefusal } from "./refusal";
  */
 const PAGE_SIZE = 25;
 
-/** Filter by one person: an account (picked or from a row) or an unfinished signup (from a row) */
+/** Filter by one person: an account or an unfinished signup, picked or taken from a row */
 type Subject = { kind: "user" | "pending"; id: string; label: string };
 
 const select =
@@ -130,7 +130,12 @@ export default function DecisionsTab({ campaigns }: { campaigns: Campaign[] }) {
               value={null}
               onChange={(p: PersonMatch | null) => {
                 if (!p) return;
-                set(setSubject)({ kind: "user", id: p.id, label: p.name || p.email || "This account" });
+                const pending = p.type === "pending_registration";
+                set(setSubject)({
+                  kind: pending ? "pending" : "user",
+                  id: p.id,
+                  label: `${p.name || p.email || (pending ? "This signup" : "This account")}${pending ? " (unfinished signup)" : ""}`,
+                });
                 setPicking(false);
               }}
             />

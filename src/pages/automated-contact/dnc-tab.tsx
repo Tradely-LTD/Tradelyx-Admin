@@ -353,6 +353,7 @@ function AddDrawer({ open, campaigns, onClose }: { open: boolean; campaigns: Cam
               render={({ field: { onChange } }) => (
                 <PersonPicker
                   id="oc-add-person"
+                  accountsOnly
                   value={person}
                   invalid={!!errors.userId}
                   describedBy="oc-add-person-error"
@@ -461,7 +462,8 @@ function RemoveDrawer({ entry, onClose }: { entry: DncEntry | null; onClose: () 
   const submit = handleSubmit(async (v) => {
     try {
       await remove({ id: entry.id, note: v.note.trim(), confirmPersonAsked: optOut ? v.confirmPersonAsked === true : false }).unwrap();
-      toast.success(`Removed. ${entry.phoneMasked ?? "This person"} can be contacted again by the agents.`, { position: "top-right" });
+      // Other entries (an opt-out and a block, or one by account and one by number) may still cover this person, so don't promise contact
+      toast.success("Entry removed. Other entries may still block this person.", { position: "top-right" });
       onClose();
     } catch (err) {
       if (refused(err)) return;
@@ -494,7 +496,7 @@ function RemoveDrawer({ entry, onClose }: { entry: DncEntry | null; onClose: () 
           {entry.reason && <p className="mt-1.5 break-words">"{entry.reason}"</p>}
         </div>
         <p className="text-[13px] text-ink-soft">
-          Once removed, the agents may contact this person again. The entry is kept, marked removed, with your note, and the removal is recorded in the activity log.
+          Once removed, this entry no longer stops the agents, though another entry may still cover this person. The entry is kept, marked removed, with your note, and the removal is recorded in the activity log.
         </p>
 
         <div>

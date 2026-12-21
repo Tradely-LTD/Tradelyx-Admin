@@ -20,10 +20,13 @@ import {
   Megaphone,
   MessageSquare,
   Package,
+  PhoneOff,
+  Power,
   PlayCircle,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
+  ShieldBan,
   ShieldX,
   Store,
   Trash2,
@@ -61,6 +64,7 @@ const FILTERS: { value: string; label: string }[] = [
   { value: "agent.", label: "Agents" },
   { value: "dispute.", label: "Disputes" },
   { value: "lead_review.", label: "Lead review" },
+  { value: "outreach.", label: "Automated contact" },
 ];
 
 /**
@@ -117,6 +121,11 @@ const ICON: Record<string, { icon: typeof History; tone: string }> = {
   "lead_review.rule_added": { icon: ListPlus, tone: "bg-paper-deep text-ink-soft" },
   "lead_review.rule_removed": { icon: ListMinus, tone: "bg-paper-deep text-ink-soft" },
   "lead_review.threshold_changed": { icon: SlidersHorizontal, tone: "bg-paper-deep text-ink-soft" },
+  "outreach.settings_changed": { icon: SlidersHorizontal, tone: "bg-paper-deep text-ink-soft" },
+  "outreach.channel_changed": { icon: Power, tone: "bg-attention-soft text-attention-deep" },
+  "outreach.campaign_changed": { icon: Megaphone, tone: "bg-sky-50 text-sky-800" },
+  "outreach.dnc_added": { icon: ShieldBan, tone: "bg-danger-soft text-danger-deep" },
+  "outreach.dnc_removed": { icon: PhoneOff, tone: "bg-brand-50 text-brand-900" },
 };
 
 /** Why a conversation view was refused (details.reason), in words */
@@ -127,6 +136,8 @@ const REFUSAL_REASON: Record<string, string> = {
 
 /** Conversation entries carry ids and reasons only (never message text); show the reason in words. */
 const reasonOf = (a: StaffAction) => {
+  // Removing a do-not-contact entry carries a note (masked by the server), not a reason
+  if (a.action === "outreach.dnc_removed") return typeof a.details?.note === "string" ? `"${a.details.note}"` : null;
   const reason = typeof a.details?.reason === "string" ? a.details.reason : null;
   if (!reason) return null;
   // Lead review rejections carry a reason key (and the note for "Other")

@@ -35,6 +35,7 @@ import UnfinishedSignupsPage from "./pages/growth/UnfinishedSignupsPage";
 import VisitorsPage from "./pages/growth/VisitorsPage";
 import LikelyBuyersPage from "./pages/insights/LikelyBuyersPage";
 import DemandPage from "./pages/insights/DemandPage";
+import AutomatedContactPage from "./pages/automated-contact";
 
 function AppRouter() {
   return (
@@ -60,6 +61,7 @@ function AppRouter() {
           <Route path="certificates" element={<CertificateReview />} />
           <Route path="notifications" element={<NotificationManagement />} />
           <Route path="outreach" element={<OutreachPage />} />
+          <Route path="automated-contact" element={<AutomatedContactPage />} />
           <Route path="activity" element={<ActivityPage />} />
           <Route path="requests" element={<RequestsPage />} />
           <Route path="agents" element={<AgentsPage />} />

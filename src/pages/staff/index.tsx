@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useDebounce } from "react-use";
-import { KeyRound, Plus, Search, X } from "lucide-react";
+import { KeyRound, Plus, Search, ShieldBan, X } from "lucide-react";
 import { toast } from "react-toastify";
 
 import { Btn, Card, Drawer, EmptyState, PageHeader, Pill, Skeleton, initials } from "@/common/ui/kit";
@@ -17,6 +17,8 @@ import {
   Section,
   StaffMember,
   accessLabel,
+  selfOutreachAccess,
+  selfOutreachBlock,
   toggleSection,
   useAddStaffMutation,
   useGetStaffQuery,
@@ -47,6 +49,10 @@ export default function StaffPage() {
   const { data: leadReviewHolders } = useGetLeadReviewAccessListQuery(undefined, { skip: !managesLeadReview });
   const holdsLeadReview = new Set((leadReviewHolders ?? []).map((h) => h.userId));
   const [ownLeadReview, setOwnLeadReview] = useState(false);
+  // Automated contact is the one section you may change on your own access (founder OQ2)
+  const [ownOutreach, setOwnOutreach] = useState(false);
+  const meRow = data?.find((s) => s.id === myId) ?? null;
+  const offersOutreach = (staffData?.sections ?? []).includes("outreach") && meRow?.role === "admin";
 
   return (
     <>
@@ -111,6 +117,9 @@ export default function StaffPage() {
                             {managesLeadReview && (
                               <Btn size="sm" variant="ghost" onClick={() => setOwnLeadReview(true)}>Your Lead review</Btn>
                             )}
+                            {offersOutreach && (
+                              <Btn size="sm" variant="ghost" onClick={() => setOwnOutreach(true)}>Your Automated contact</Btn>
+                            )}
                           </span>
                         ) : (
                           <Btn size="sm" variant="secondary" onClick={() => setEditing(s)}>Change access</Btn>
@@ -133,7 +142,86 @@ export default function StaffPage() {
           <LeadReviewAccessSwitch userId={myId} />
         </Drawer>
       )}
+      {meRow && offersOutreach && (
+        <Drawer
+          open={ownOutreach}
+          onClose={() => setOwnOutreach(false)}
+          title="Your Automated contact access"
+          subtitle="The one section you can change on your own access. Either way it's recorded in the activity log."
+        >
+          <SelfOutreachSwitch me={meRow} />
+        </Drawer>
+      )}
     </>
+  );
+}
+
+/**
+ * Give yourself Automated contact, or take it away (founder OQ2). The backend
+ * accepts PUT /staff/<own id> only when "outreach" is the single change, so
+ * the rest of your access is sent exactly as it is (selfOutreachAccess).
+ * From full access that means the five other sections plus outreach, without
+ * View only, which can't be combined with it.
+ */
+function SelfOutreachSwitch({ me }: { me: StaffMember }) {
+  const [update, { isLoading }] = useUpdateStaffMutation();
+  const [problem, setProblem] = useState<string | null>(null);
+  const granted = Array.isArray(me.staffPermissions) && me.staffPermissions.includes("outreach");
+  // Removing always works; adding can be blocked (View only on a partial list, not a staff manager)
+  const block = granted ? null : selfOutreachBlock(me.role, me.staffPermissions);
+  const fromFull = me.staffPermissions === null;
+
+  const toggle = async () => {
+    if (isLoading || block) return;
+    setProblem(null);
+    try {
+      await update({ id: me.id, role: me.role, permissions: selfOutreachAccess(me.staffPermissions, !granted) }).unwrap();
+      toast.success(granted ? "You no longer have Automated contact" : "You now have Automated contact", { position: "top-right" });
+    } catch (err) {
+      setProblem(errorText(err, "Could not save. Try again."));
+    }
+  };
+
+  return (
+    <section>
+      <div className={`flex items-start justify-between gap-4 rounded-xl px-4 py-3 ring-1 ring-inset ${granted ? "bg-attention-soft/70 ring-attention/30" : "bg-paper ring-rule"}`}>
+        <div className="flex min-w-0 gap-2.5">
+          <ShieldBan size={18} className={`mt-0.5 shrink-0 ${granted ? "text-attention-deep" : "text-ink-soft"}`} />
+          <div className="min-w-0">
+            <p className="flex flex-wrap items-center gap-2 text-[13.5px] font-semibold text-ink" id="self-outreach-label">
+              Automated contact
+              <span className="rounded-full bg-paper-deep px-1.5 py-px text-[10.5px] font-semibold uppercase tracking-[0.06em] text-ink-soft">Granted by name</span>
+            </p>
+            <p className="mt-0.5 text-[12.5px] text-ink-soft">{OPT_IN_SECTIONS.find((o) => o.key === "outreach")?.detail}</p>
+            {!granted && fromFull && !block && (
+              <p className="mt-1 text-[12px] text-ink-faint">
+                You have Full access. Adding this lists your sections by name instead (People, Marketplace, Finance, Growth, Staff and Automated contact). You keep everything you can
+                do now; View only is dropped because it adds nothing on top of the others.
+              </p>
+            )}
+            {granted && <p className="mt-1 text-[12px] text-ink-faint">Removing it changes nothing else you can use.</p>}
+            {block && <p className="mt-1 text-[12.5px] font-medium text-attention-deep">{block}</p>}
+          </div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={granted}
+          aria-labelledby="self-outreach-label"
+          disabled={isLoading || !!block}
+          onClick={toggle}
+          className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${granted ? "bg-brand-900" : "bg-ink-faint/50"}`}
+        >
+          <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${granted ? "translate-x-[22px]" : "translate-x-0.5"}`} />
+        </button>
+      </div>
+      {problem && (
+        <p role="alert" className="mt-3 rounded-lg bg-danger-soft px-3 py-2.5 text-[13px] font-medium text-danger-deep">
+          {problem}
+        </p>
+      )}
+      <p className="mt-3 text-[12px] text-ink-faint">Saved as soon as you switch it. The menu item appears or goes within a few seconds.</p>
+    </section>
   );
 }
 

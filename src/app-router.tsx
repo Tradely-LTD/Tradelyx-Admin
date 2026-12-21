@@ -35,6 +35,10 @@ import UnfinishedSignupsPage from "./pages/growth/UnfinishedSignupsPage";
 import VisitorsPage from "./pages/growth/VisitorsPage";
 import LikelyBuyersPage from "./pages/insights/LikelyBuyersPage";
 import DemandPage from "./pages/insights/DemandPage";
+import PricingPage from "./pages/pricing";
+import MembershipsPage from "./pages/memberships";
+import MemberDetailPage from "./pages/memberships/member-detail";
+import MembershipPaymentsPage from "./pages/membership-payments";
 
 function AppRouter() {
   return (
@@ -67,6 +71,10 @@ function AppRouter() {
           <Route path="disputes/:id" element={<DisputeDetailPage />} />
           <Route path="orders" element={<OrdersPage />} />
           <Route path="orders/:id" element={<OrderDetailPage />} />
+          <Route path="pricing" element={<PricingPage />} />
+          <Route path="memberships" element={<MembershipsPage />} />
+          <Route path="memberships/:userId" element={<MemberDetailPage />} />
+          <Route path="membership-payments" element={<MembershipPaymentsPage />} />
           <Route path="conversations" element={<ConversationsPage />} />
           <Route path="conversations/:userA/:userB" element={<ConversationThreadPage />} />
           <Route path="staff" element={<StaffPage />} />

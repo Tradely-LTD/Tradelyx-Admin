@@ -3,11 +3,11 @@ import { Methods } from "@/utils/enums";
 
 /**
  * Admin-panel sections (TradelyBackend services/staffPermissions). null = full
- * access to the six legacy sections only. Opt-in sections ("conversations")
- * are never part of full access: they count only when listed by name.
+ * access to the six legacy sections only. Opt-in sections ("conversations",
+ * "outreach") are never part of full access: they count only when listed by name.
  */
 export type LegacySection = "people" | "catalog" | "finance" | "growth" | "staff" | "view";
-export type OptInSection = "conversations";
+export type OptInSection = "conversations" | "outreach";
 export type Section = LegacySection | OptInSection;
 export type Access = Section[] | null;
 
@@ -30,6 +30,11 @@ export const OPT_IN_SECTIONS: { key: OptInSection; label: string; detail: string
     key: "conversations",
     label: "Conversation review",
     detail: "Open buyer–seller conversations that are reported, flagged or in a dispute. Read-only; every view is logged.",
+  },
+  {
+    key: "outreach",
+    label: "Automated contact",
+    detail: "Rules, do-not-contact list and decision log for the AI calling, WhatsApp and SMS agents. Admins only; not with View only.",
   },
 ];
 
@@ -56,7 +61,18 @@ export const can = (access: Access | undefined, ...sections: Section[]) =>
 export const canReviewConversations = (role: string | null | undefined, access: Access | undefined) =>
   role === "admin" && Array.isArray(access) && access.includes("conversations") && !access.includes("view");
 
+/**
+ * May open Automated contact (the outreach compliance gate): an admin with
+ * "outreach" by name, not view-only. Mirrors the backend canManageOutreach;
+ * full access (null) does not include it.
+ */
+export const canManageOutreach = (role: string | null | undefined, access: Access | undefined) =>
+  role === "admin" && Array.isArray(access) && access.includes("outreach") && !access.includes("view");
+
 const LEGACY_KEYS = (): LegacySection[] => SECTIONS.map((s) => s.key);
+
+/** Opt-in sections that can't sit beside View only (the backend refuses the pair) */
+const NOT_WITH_VIEW: OptInSection[] = ["conversations", "outreach"];
 
 /**
  * The same collapse the backend does: exactly the six legacy sections and
@@ -72,16 +88,58 @@ export const normalizeAccess = (sections: Section[]): Access => {
 /**
  * Tick or untick one section in the staff drawer.
  * - Full access (null) is first expanded to the six legacy sections.
- * - Ticking Conversation review from full access keeps everything but
- *   View only (the two can't be combined) and adds it by name.
- * - Ticking View only drops Conversation review, and vice versa.
+ * - Ticking Conversation review or Automated contact from full access keeps
+ *   everything but View only (neither can be combined with it) and adds it
+ *   by name.
+ * - Ticking View only drops both of them, and vice versa.
  */
 export const toggleSection = (access: Access, key: Section): Access => {
   const current: Section[] = access === null ? LEGACY_KEYS() : access;
   if (current.includes(key)) return normalizeAccess(current.filter((k) => k !== key));
-  if (key === "conversations") return normalizeAccess([...current.filter((k) => k !== "view"), "conversations"]);
-  if (key === "view") return normalizeAccess([...current.filter((k) => k !== "conversations"), "view"]);
+  if ((NOT_WITH_VIEW as Section[]).includes(key)) return normalizeAccess([...current.filter((k) => k !== "view"), key]);
+  if (key === "view") return normalizeAccess([...current.filter((k) => !(NOT_WITH_VIEW as Section[]).includes(k)), "view"]);
   return normalizeAccess([...current, key]);
+};
+
+/**
+ * Your own access with Automated contact added or removed, and nothing else
+ * changed: the only change to your own access the backend allows (founder
+ * OQ2, PUT /staff/<own id>).
+ * - Full access (null) can't hold an opt-in section, so it is sent as the
+ *   five other legacy sections plus "outreach". View only is dropped: it
+ *   can't be combined with outreach, and on top of the other five it adds
+ *   nothing (the backend compares the two as equal).
+ * - Removing it from that list gives full access back (null), which the
+ *   backend also counts as unchanged.
+ * - Any other list keeps every other section, including Conversation review.
+ */
+export const selfOutreachAccess = (access: Access, grant: boolean): Access => {
+  const current: Section[] = access === null ? LEGACY_KEYS() : access;
+  if (!grant) return normalizeAccess(current.filter((k) => k !== "outreach").concat(fullWithoutView(current) ? ["view"] : []));
+  if (current.includes("outreach")) return access;
+  return [...current.filter((k) => k !== "view"), "outreach"];
+};
+
+/**
+ * Why you can't give yourself Automated contact, or null if you can. The
+ * backend allows it to an admin who manages staff (full access or "staff"),
+ * provided nothing else changes. View only must go to add it, which is a
+ * change unless the other five sections are all held.
+ */
+export const selfOutreachBlock = (role: string | null | undefined, access: Access | undefined): string | null => {
+  if (role !== "admin") return "Only admins can have Automated contact.";
+  if (access === undefined) return "Still checking your access.";
+  if (access !== null && !access.includes("staff")) return "Only admins who manage staff can change it on their own access.";
+  if (access !== null && access.includes("view") && !access.includes("outreach") && !fullWithoutView(access))
+    return "You have View only, which can't be combined with Automated contact. Ask another admin who manages staff.";
+  return null;
+};
+
+/** The five legacy sections other than View only, with nothing opt-in left: full access once View only is added back */
+const fullWithoutView = (current: Section[]) => {
+  const rest = current.filter((k) => k !== "outreach" && k !== "view");
+  const five = LEGACY_KEYS().filter((k) => k !== "view");
+  return rest.length === five.length && five.every((k) => rest.includes(k));
 };
 
 /** What a staff member's access is called in the list */

@@ -7,7 +7,7 @@ import { logout, useUserSlice } from "@/pages/auth/authSlice";
 import { useGetKycSubmissionsQuery } from "@/pages/kyc/kyc-api";
 import { useGetAgentsQuery } from "@/pages/agents/agents-api";
 import { findMenuItem, getMenuGroups, isStaffRole } from "./menuItems";
-import { can, canReviewConversations, useGetMyAccessQuery } from "@/pages/staff/staff-api";
+import { can, canManageOutreach, canReviewConversations, useGetMyAccessQuery } from "@/pages/staff/staff-api";
 import { conversationsApi, useGetConversationReviewSummaryQuery } from "@/pages/conversations/conversations-api";
 import { useGetLeadReviewMeQuery } from "@/pages/lead-review/lead-review-api";
 import { initials } from "./kit";
@@ -48,7 +48,9 @@ const Layout = () => {
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [role, refetchLeadReview]);
-  const groups = getMenuGroups(role, access, reviewer && reviewOn, leadReview?.access === true);
+  // Automated contact: admins holding "outreach" by name. The page itself
+  // checks again and treats any 403 as no access.
+  const groups = getMenuGroups(role, access, reviewer && reviewOn, leadReview?.access === true, canManageOutreach(role, access));
   const badges = { kycPending: kyc?.pagination?.total ?? 0, agentsApplied: applied?.data.length ?? 0, conversationsNew: reviewSummary?.newCount ?? 0 };
 
   useEffect(() => setMobileOpen(false), [location.pathname]);

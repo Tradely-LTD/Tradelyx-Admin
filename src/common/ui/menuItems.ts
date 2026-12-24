@@ -3,6 +3,7 @@ import { Gift } from "lucide-react";
 import { Flame, TrendingUp } from "lucide-react";
 import { Filter } from "lucide-react";
 import { Globe, MapPin, UserX } from "lucide-react";
+import { BadgeDollarSign, CreditCard, Gauge, IdCard } from "lucide-react";
 
 import { canSee, type Access, type OptInSection, type Section } from "@/pages/staff/staff-api";
 import { PhoneCall, ShieldBan } from "lucide-react";
@@ -76,6 +77,7 @@ const ALL_GROUPS: MenuGroup[] = [
       { icon: TrendingUp, label: "Demand", path: "/demand", description: "What buyers want by category and country; requests nobody quoted, searches that found nothing", roles: ["admin", "country_admin"], section: "growth" },
       { icon: Package, label: "Products", path: "/product", description: "Every product listed on TradelyX", section: "catalog" },
       { icon: ShellIcon, label: "Sell offers", path: "/sell-offer", description: "Stock sellers have ready, with price and quantity", section: "catalog" },
+      { icon: Gauge, label: "Plan limits", path: "/pricing?tab=limits", description: "Switch request, quote and listing limits on per category and country", roles: ["admin"], section: "growth" },
     ],
   },
   {
@@ -83,6 +85,9 @@ const ALL_GROUPS: MenuGroup[] = [
     items: [
       { icon: PackageCheck, label: "Orders", path: "/orders", description: "Every paid order: where it stands, its tracking, and which need someone to call", roles: ["admin"], section: "finance" },
       { icon: Scale, label: "Disputes", path: "/disputes", description: "Buyers and sellers who disagree about an escrowed order; review and decide refund or release", roles: ["admin"], section: "finance", sensitive: true },
+      { icon: BadgeDollarSign, label: "Pricing", path: "/pricing", description: "Membership plans, prices, features, limits, VAT and the joining fee; every change audited", roles: ["admin"], section: "finance" },
+      { icon: IdCard, label: "Memberships", path: "/memberships", description: "Members' plans: grant after a bank transfer, extend, cancel, waive the joining fee, record refunds", roles: ["admin"], section: "finance" },
+      { icon: CreditCard, label: "Membership payments", path: "/membership-payments", description: "Payments that need a decision, and members asking to pay by transfer", roles: ["admin"], section: "finance" },
     ],
   },
   {

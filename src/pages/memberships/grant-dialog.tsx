@@ -52,6 +52,20 @@ export default function GrantDialog({ open, detail, onClose }: { open: boolean; 
   const amount = parseAmount(received);
   const mismatch = bank && quote && amount !== null && Math.abs(amount - quote.total) > 0.005;
   const valid = !!plan && !sideTaken && (!bank || (reference.trim().length > 0 && amount !== null && !!quote && !mismatch));
+  // Say what is still missing, so a greyed-out button never looks like a save
+  const blockedHint = !plan
+    ? "Choose a plan."
+    : sideTaken
+      ? "They already hold a plan of this type."
+      : bank && !quote
+        ? quoteError ? "The total could not be worked out. Close and try again." : "Working out the total…"
+        : bank && !reference.trim()
+          ? "Enter the bank transfer reference."
+          : bank && amount === null
+            ? `Enter the amount received: ${money(quote!.total, quote!.currency)}.`
+            : mismatch
+              ? `The amount received must be ${money(quote!.total, quote!.currency)}.`
+              : null;
 
   return (
     <ReasonDialog
@@ -63,6 +77,7 @@ export default function GrantDialog({ open, detail, onClose }: { open: boolean; 
       loading={isLoading}
       error={error}
       canConfirm={valid}
+      blockedHint={blockedHint}
       onCancel={onClose}
       onConfirm={async (reason) => {
         if (!plan) return;

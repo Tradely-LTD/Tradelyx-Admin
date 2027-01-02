@@ -1,18 +1,27 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { LogOut, Menu, X } from "lucide-react";
 
 import { logout, useUserSlice } from "@/pages/auth/authSlice";
 import { useGetKycSubmissionsQuery } from "@/pages/kyc/kyc-api";
 import { useGetAgentsQuery } from "@/pages/agents/agents-api";
-import { findMenuItem, getMenuGroups, isStaffRole } from "./menuItems";
+import { findHub, findMenuItem, getMenuGroups, isStaffRole } from "./menuItems";
+import { useGetAttentionQuery } from "@/pages/attention/attention-api";
 import { can, canManageOutreach, canReviewConversations, useGetMyAccessQuery } from "@/pages/staff/staff-api";
 import { conversationsApi, useGetConversationReviewSummaryQuery } from "@/pages/conversations/conversations-api";
 import { useGetLeadReviewMeQuery } from "@/pages/lead-review/lead-review-api";
 import { initials } from "./kit";
 
 const roleLabel: Record<string, string> = { admin: "Administrator", country_admin: "Country admin", agent: "Agent" };
+
+/** How many are waiting; nothing when none are */
+const Count = ({ value }: { value: number }) =>
+  value > 0 ? (
+    <span className="tnum rounded-full bg-attention px-1.5 py-px text-[10.5px] font-bold text-white" aria-label={`${value} waiting`}>
+      {value > 99 ? "99+" : value}
+    </span>
+  ) : null;
 
 const Layout = () => {
   const dispatch = useDispatch();
@@ -27,6 +36,8 @@ const Layout = () => {
   // Live counts for the badges; only admins can read the KYC queue
   const { data: kyc } = useGetKycSubmissionsQuery({ status: "pending", page: 1, limit: 1 }, { skip: role !== "admin" || !can(access, "people"), pollingInterval: 120_000 });
   const { data: applied } = useGetAgentsQuery("applied", { skip: role !== "admin" || !can(access, "growth"), pollingInterval: 300_000 });
+  const { data: attention } = useGetAttentionQuery(undefined, { skip: role !== "admin" && role !== "country_admin", pollingInterval: 300_000 });
+  const needsAttention = Object.values(attention?.data ?? {}).reduce((sum, list) => sum + (list?.total ?? 0), 0);
   // Conversation review: only for admins holding it by name. The menu item
   // appears only once the summary loads, so with the feature switched off
   // (404) or the permission refused (403) there is no trace of it; polling
@@ -51,10 +62,11 @@ const Layout = () => {
   // Automated contact: admins holding "outreach" by name. The page itself
   // checks again and treats any 403 as no access.
   const groups = getMenuGroups(role, access, reviewer && reviewOn, leadReview?.access === true, canManageOutreach(role, access));
-  const badges = { kycPending: kyc?.pagination?.total ?? 0, agentsApplied: applied?.data.length ?? 0, conversationsNew: reviewSummary?.newCount ?? 0 };
+  const badges = { kycPending: kyc?.pagination?.total ?? 0, agentsApplied: applied?.data.length ?? 0, conversationsNew: reviewSummary?.newCount ?? 0, attention: needsAttention };
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
+  const hub = findHub(groups, location.pathname);
   const current = findMenuItem(location.pathname);
   useEffect(() => {
     document.title = current ? `${current.label} · TradelyX Admin` : "TradelyX Admin";
@@ -72,32 +84,23 @@ const Layout = () => {
           <div key={group.label}>
             <p className="mb-1.5 px-3 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/35">{group.label}</p>
             <ul className="space-y-0.5">
-              {group.items.map((item) => {
-                const count = item.badge ? badges[item.badge] : 0;
+              {group.hubs.map((entry) => {
+                const count = entry.items.reduce((sum, i) => sum + (i.badge ? badges[i.badge] : 0), 0);
+                const isActive = entry === hub;
                 return (
-                  <li key={item.path}>
-                    <NavLink
-                      to={item.path}
-                      end={item.path === "/"}
-                      className={({ isActive }) =>
-                        `group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors duration-150 ${
-                          isActive ? "bg-white/[0.09] text-white" : "hover:bg-white/[0.05] hover:text-white"
-                        }`
-                      }
+                  <li key={entry.label}>
+                    <Link
+                      to={entry.items[0].path}
+                      aria-current={isActive ? "page" : undefined}
+                      className={`group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors duration-150 ${
+                        isActive ? "bg-white/[0.09] text-white" : "hover:bg-white/[0.05] hover:text-white"
+                      }`}
                     >
-                      {({ isActive }) => (
-                        <>
-                          {isActive && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-brand-500" aria-hidden />}
-                          <item.icon size={17} strokeWidth={isActive ? 2.2 : 1.8} className={isActive ? "text-brand-300" : "text-white/50 group-hover:text-white/80"} />
-                          <span className="flex-1">{item.label}</span>
-                          {count > 0 && (
-                            <span className="tnum rounded-full bg-attention px-1.5 py-px text-[10.5px] font-bold text-white" aria-label={item.badge === "conversationsNew" ? `${count} new` : `${count} waiting`}>
-                              {count > 99 ? "99+" : count}
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </NavLink>
+                      {isActive && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-brand-500" aria-hidden />}
+                      <entry.icon size={17} strokeWidth={isActive ? 2.2 : 1.8} className={isActive ? "text-brand-300" : "text-white/50 group-hover:text-white/80"} />
+                      <span className="flex-1">{entry.label}</span>
+                      <Count value={count} />
+                    </Link>
                   </li>
                 );
               })}
@@ -152,6 +155,28 @@ const Layout = () => {
           <span className="font-semibold text-ink">{current?.label ?? "TradelyX Admin"}</span>
         </header>
         <main className="flex-1 overflow-y-auto" id="main">
+          {hub && hub.items.length > 1 && (
+            <nav aria-label={hub.label} className="mx-auto w-full max-w-[1320px] px-4 pt-5 sm:px-6 lg:px-10 lg:pt-7">
+              <ul className="flex flex-wrap gap-1.5">
+                {hub.items.map((item) => (
+                  <li key={item.path}>
+                    <NavLink
+                      to={item.path}
+                      title={item.description}
+                      className={({ isActive }) =>
+                        `inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-[13px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-900 ${
+                          isActive ? "bg-brand-950 text-white" : "bg-white text-ink-soft ring-1 ring-inset ring-rule hover:text-ink"
+                        }`
+                      }
+                    >
+                      {item.label}
+                      <Count value={item.badge ? badges[item.badge] : 0} />
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
           <div key={location.pathname} className="mx-auto w-full max-w-[1320px] animate-rise px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
             <Outlet />
           </div>

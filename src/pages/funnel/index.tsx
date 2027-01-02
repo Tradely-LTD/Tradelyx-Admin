@@ -39,7 +39,6 @@ export default function FunnelPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Overview"
         title="Funnel"
         description="People who signed up each week, and how far they have got since: ID checks, a request, a quote, paying and the money released. Weeks run Monday to Sunday (UTC); staff accounts are left out."
       />

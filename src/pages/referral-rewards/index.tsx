@@ -39,7 +39,6 @@ export default function ReferralRewardsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="People"
         title="Referral rewards"
         description="₦500 to a referrer when someone they brought in passes ID verification. Approve each one, then pay referrers by bank transfer once they're owed the minimum. Agents don't earn these; they earn commission."
       />

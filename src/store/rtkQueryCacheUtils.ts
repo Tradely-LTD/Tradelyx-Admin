@@ -25,6 +25,7 @@ const defaultTags = [
   "LEAD_REVIEW_ME",
   "MEMBERSHIP",
   "OUTREACH_COMPLIANCE",
+  "ATTENTION",
 ] as const;
 type DefaultTags = (typeof defaultTags)[number];
 

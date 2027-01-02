@@ -64,7 +64,6 @@ export default function AgentsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="People"
         title="Agents"
         description={
           terms

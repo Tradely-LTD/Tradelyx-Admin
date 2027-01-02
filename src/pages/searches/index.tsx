@@ -62,7 +62,6 @@ export default function SearchesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Growth"
         title="Searches"
         description="What people look for on the marketplace, and what they don't find. Each search counts once per person per day; visitors stay anonymous unless signed in. Kept for 12 months."
       />

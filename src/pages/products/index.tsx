@@ -112,7 +112,6 @@ export default function ProductManagement() {
   return (
     <>
       <PageHeader
-        eyebrow="Marketplace"
         title="Products"
         description="Check what sellers list. Verified products carry the verified tick buyers look for."
         actions={

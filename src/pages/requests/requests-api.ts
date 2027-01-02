@@ -91,6 +91,8 @@ export interface StaffQuote {
     rating: { average: number | null; count: number };
     email: string | null;
     phone: string | null;
+    /** Left out by the API: this staff account isn't cleared to see them */
+    contactHidden?: boolean;
   };
   current: StaffQuoteVersion;
   revised: boolean;

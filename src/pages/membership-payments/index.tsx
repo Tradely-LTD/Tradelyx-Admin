@@ -43,7 +43,6 @@ export default function MembershipPaymentsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Finance"
         title="Membership payments"
         description="Payments the system wouldn't activate on its own, and members asking to pay by transfer. Activate, dismiss or close each with a reason."
         actions={<ReceiptLookup />}

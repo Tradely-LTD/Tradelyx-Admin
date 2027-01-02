@@ -1,3 +1,5 @@
+import { ATTENTION_TABS } from "@/pages/attention/tabs";
+import { useGetAttentionQuery } from "@/pages/attention/attention-api";
 import { Link } from "react-router-dom";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { ArrowRight, Award, Mail, Megaphone, ShieldCheck, Store, ShoppingBag } from "lucide-react";
@@ -75,6 +77,8 @@ export default function AdminDashboard() {
         ))}
       </Card>
 
+      {(isAdmin || loginResponse?.user.roles === "country_admin") && <NeedsAttention />}
+
       {(isAdmin || loginResponse?.user.roles === "country_admin") && <CountryMap />}
 
       {isAdmin && (
@@ -97,6 +101,34 @@ export default function AdminDashboard() {
         </div>
       </section>
     </>
+  );
+}
+
+/** What nobody else is told about, in the order to work on it. Hidden if it can't load: the page itself explains. */
+function NeedsAttention() {
+  const { data, isLoading } = useGetAttentionQuery();
+  const tabs = ATTENTION_TABS.filter((t) => data?.data[t.key]);
+  if (!isLoading && !tabs.length) return null;
+  return (
+    <section className="mt-10">
+      <div className="mb-3 flex items-baseline justify-between gap-4">
+        <h2 className="text-[15px] font-bold text-ink">Needs attention</h2>
+        <Link to="/attention" className="shrink-0 text-[12.5px] font-semibold text-brand-900 hover:underline">See all</Link>
+      </div>
+      <Card className="grid gap-px overflow-hidden bg-rule sm:grid-cols-2 xl:grid-cols-4">
+        {isLoading
+          ? [0, 1, 2, 3].map((i) => <div key={i} className="bg-white px-5 py-4"><Skeleton className="h-12" /></div>)
+          : tabs.map((t) => {
+              const count = data?.data[t.key]?.total ?? 0;
+              return (
+                <Link key={t.key} to={`/attention?tab=${t.key}`} className="bg-white px-5 py-4 transition-colors hover:bg-paper focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-900">
+                  <p className={`tnum text-[26px] font-bold leading-tight tracking-[-0.02em] ${count ? "text-attention-deep" : "text-ink"}`}>{formatNumber(count)}</p>
+                  <p className="mt-0.5 text-[13.5px] font-semibold text-ink">{t.label}</p>
+                </Link>
+              );
+            })}
+      </Card>
+    </section>
   );
 }
 

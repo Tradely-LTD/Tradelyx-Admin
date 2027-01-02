@@ -54,7 +54,6 @@ function Searches({ me }: { me: LeadReviewMe }) {
   return (
     <>
       <PageHeader
-        eyebrow="Communication"
         title="Lead review"
         description="Search Google Maps for a product and a place, then approve or reject each business it finds. Only approved businesses become prospects, assigned to whoever approved them."
       />

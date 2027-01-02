@@ -34,7 +34,6 @@ export default function UnfinishedSignupsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="People"
         title="Unfinished sign-ups"
         description="People who started signing up and stopped. They already get two reminder emails; call or write to them, or add them to Prospects for sales. Details are kept only until they finish or expire (7 days after the form, 14 after an email)."
       />

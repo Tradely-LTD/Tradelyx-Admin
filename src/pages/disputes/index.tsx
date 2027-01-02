@@ -37,7 +37,6 @@ export default function DisputesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Finance"
         title="Disputes"
         description="Buyers and sellers who disagree about an escrowed order. Start a review, read both sides and the evidence, then decide: a full refund to the buyer or a full release to the seller. Every step is recorded in Activity."
       />

@@ -2,6 +2,7 @@ import { AlertCircle, Mail, MessageCircle, Phone, Receipt } from "lucide-react";
 
 import { Btn, Card, Drawer, EmptyState, Pill, Skeleton, Tone, formatDate, formatNumber } from "@/common/ui/kit";
 import { money as fullMoney } from "@/pages/orders/labels";
+import { CONTACT_HIDDEN } from "@/pages/attention/parts";
 import { whatsappNumber } from "@/pages/products/components/whatsapp-nudge";
 import { QuoteStatus, StaffQuote, StaffQuoteVersion, StaffRequest, useGetRequestQuotesQuery } from "./requests-api";
 
@@ -97,7 +98,10 @@ function Note({ label, text }: { label: string; text: string }) {
 const contactLink =
   "inline-flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg bg-white px-3 text-[13px] font-semibold text-ink ring-1 ring-inset ring-rule transition-colors hover:bg-paper hover:ring-ink-faint/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-900";
 
-function QuoteCard({ quote: q, request }: { quote: StaffQuote; request: StaffRequest }) {
+/** What the drawer needs to know about the request; any page with a quote can open it */
+export type QuotedRequest = Pick<StaffRequest, "id" | "title" | "quantity" | "unit"> & Partial<Pick<StaffRequest, "productName" | "buyerName" | "buyerEmail">>;
+
+function QuoteCard({ quote: q, request }: { quote: StaffQuote; request: QuotedRequest }) {
   const v = q.current;
   const problems = problemsWith(q);
   const status = STATUS[q.status] ?? { label: q.status, tone: "gray" as Tone };
@@ -179,7 +183,7 @@ function QuoteCard({ quote: q, request }: { quote: StaffQuote; request: StaffReq
             )}
           </div>
         ) : (
-          <p className="mt-4 text-[13px] text-ink-soft">This seller has no phone or email on file.</p>
+          <p className="mt-4 text-[13px] text-ink-soft">{q.seller.contactHidden ? CONTACT_HIDDEN : "This seller has no phone or email on file."}</p>
         )}
       </div>
 
@@ -219,7 +223,7 @@ function QuoteCard({ quote: q, request }: { quote: StaffQuote; request: StaffReq
   );
 }
 
-export default function QuotesDrawer({ request, onClose }: { request: StaffRequest | null; onClose: () => void }) {
+export default function QuotesDrawer({ request, onClose }: { request: QuotedRequest | null; onClose: () => void }) {
   const { currentData, isError, isFetching, refetch } = useGetRequestQuotesQuery({ id: request?.id ?? "" }, { skip: !request, refetchOnMountOrArgChange: true });
   const quotes = currentData?.data.quotes;
   if (!request) return null;

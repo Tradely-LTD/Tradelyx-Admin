@@ -28,7 +28,6 @@ export default function AutomatedContactPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Communication"
         title="Automated contact"
         description="Our AI agents ask here before every call, WhatsApp or SMS, and only go ahead when the answer is yes. Set when they may reach people, who they must never contact, and see every answer the gate gave."
       />

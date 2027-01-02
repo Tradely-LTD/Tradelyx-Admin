@@ -35,7 +35,6 @@ export default function OrdersPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Finance"
         title="Orders"
         description="Every paid order: where it stands, how it's travelling, and which need someone to call. Sellers are reminded once after 3 days without dispatch, buyers once when their inspection period ends; money is never released automatically."
       />

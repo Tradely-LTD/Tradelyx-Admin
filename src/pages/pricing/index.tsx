@@ -40,7 +40,6 @@ export default function PricingPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Finance"
         title="Pricing"
         description="Plans, prices, features and limits members see on the pricing page and at checkout. Changes show within a minute, with no deploy."
         actions={

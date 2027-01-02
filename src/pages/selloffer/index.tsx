@@ -87,7 +87,6 @@ export default function SellOfferManagement() {
   return (
     <>
       <PageHeader
-        eyebrow="Marketplace"
         title="Sell offers"
         description="Stock sellers have ready, priced and counted. Keep the live list honest: take down what shouldn't show, fix or remove it."
         actions={

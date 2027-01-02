@@ -71,7 +71,6 @@ export default function NotificationManagement() {
   return (
     <>
       <PageHeader
-        eyebrow="Communication"
         title="Push notifications"
         description="A short, timely message to people's phones and TradelyX inbox. Pick who gets it and where it opens. For anything longer, use Outreach."
       />

@@ -206,7 +206,7 @@ export default function ProspectsPage() {
             {Object.entries(BUSINESS_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
           <select value={sort} onChange={(e) => filter(() => setSort(e.target.value))} aria-label="Sort by" className={`${SELECT} min-w-0`}>
-            <option value="">Newest first</option>
+            <option value="">By status, then newest</option>
             <option value="country">Sort by country, then city</option>
             <option value="business_type">Sort by business type</option>
           </select>

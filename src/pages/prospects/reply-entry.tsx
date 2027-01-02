@@ -76,7 +76,7 @@ export function ReplyAttachments({ names, at }: { names: string[]; at: Attachmen
         {names.map((n, i) => (
           <span key={i}>{i > 0 && ", "}<bdi className="font-semibold">{n}</bdi></span>
         ))}
-        . {at ? WHERE[at] : "A copy with the files is on its way to the support inbox."}
+        . {at ? WHERE[at] : "A copy is on its way to the support inbox, with the files if they can be loaded."}
       </p>
     </div>
   );

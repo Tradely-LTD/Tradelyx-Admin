@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useId, useState } from "react";
+import { ReactNode, useEffect, useId, useRef, useState } from "react";
 import { AlertTriangle, Lock } from "lucide-react";
 
 import { Btn, Card, EmptyState, Modal, Skeleton } from "@/common/ui/kit";
@@ -85,6 +85,7 @@ export function ReasonDialog({
   loading,
   error,
   canConfirm = true,
+  blockedHint,
   placeholder = "Why are you making this change?",
   onConfirm,
   onCancel,
@@ -100,17 +101,37 @@ export function ReasonDialog({
   error?: string | null;
   /** Other fields in the dialog are valid */
   canConfirm?: boolean;
+  /** Shown under the buttons when canConfirm is false: what is still missing */
+  blockedHint?: string | null;
   placeholder?: string;
   onConfirm: (reason: string) => void;
   onCancel: () => void;
   width?: string;
 }) {
   const [reason, setReason] = useState("");
+  // Set when the confirm button is pressed without a usable reason. The
+  // button used to be disabled instead, and a disabled button that gives no
+  // reason reads as "saved" on a phone: staff tapped it, nothing was sent,
+  // nothing said so (founder, Dec 2026). Now it always answers.
+  const [missing, setMissing] = useState(false);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
   const id = useId();
   useEffect(() => {
-    if (open) setReason("");
+    if (open) {
+      setReason("");
+      setMissing(false);
+    }
   }, [open]);
   const ok = reasonOk(reason);
+  const confirm = () => {
+    if (loading || !canConfirm) return;
+    if (!ok) {
+      setMissing(true);
+      reasonRef.current?.focus();
+      return;
+    }
+    onConfirm(reason.trim());
+  };
   return (
     <Modal
       open={open}
@@ -119,20 +140,25 @@ export function ReasonDialog({
       subtitle={subtitle}
       width={width}
       footer={
-        <div className="flex justify-end gap-2">
-          <Btn variant="secondary" onClick={onCancel} disabled={loading}>
-            Cancel
-          </Btn>
-          <Btn variant={danger ? "attention" : "primary"} loading={loading} disabled={!ok || !canConfirm} onClick={() => onConfirm(reason.trim())}>
-            {confirmLabel}
-          </Btn>
+        <div className="space-y-2">
+          <div className="flex justify-end gap-2">
+            <Btn variant="secondary" onClick={onCancel} disabled={loading}>
+              Cancel
+            </Btn>
+            <Btn variant={danger ? "attention" : "primary"} loading={loading} disabled={!canConfirm} onClick={confirm}>
+              {confirmLabel}
+            </Btn>
+          </div>
+          {!canConfirm && !loading && (
+            <p className="text-right text-[12.5px] text-ink-soft">{blockedHint || "Fill in the details above to continue."}</p>
+          )}
         </div>
       }
     >
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (ok && canConfirm && !loading) onConfirm(reason.trim());
+          confirm();
         }}
         className="space-y-4"
       >
@@ -140,8 +166,14 @@ export function ReasonDialog({
         <Field label="Reason" hint="Required. Kept in the audit log with who made the change and when." htmlFor={`${id}-reason`}>
           <textarea
             id={`${id}-reason`}
+            ref={reasonRef}
             value={reason}
-            onChange={(e) => setReason(e.target.value)}
+            aria-invalid={missing && !ok}
+            aria-describedby={missing && !ok ? `${id}-reason-missing` : undefined}
+            onChange={(e) => {
+              setReason(e.target.value);
+              if (missing) setMissing(false);
+            }}
             maxLength={REASON_MAX}
             rows={3}
             placeholder={placeholder}
@@ -150,6 +182,11 @@ export function ReasonDialog({
           <p className="mt-1 text-right text-[11.5px] text-ink-faint tnum">
             {reason.trim().length}/{REASON_MAX}
           </p>
+          {missing && !ok && (
+            <p id={`${id}-reason-missing`} role="alert" className="mt-1 text-[13px] font-medium text-danger-deep">
+              Type a reason to save. Nothing has been saved yet.
+            </p>
+          )}
         </Field>
         {error && (
           <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-[13px] font-medium text-danger-deep">

@@ -230,7 +230,7 @@ export default function SettingsTab({ catalog, access }: { catalog: Catalog; acc
         </div>
       </Card>
 
-      {(fin || lim) && (
+      {(fin || lim) && !confirming && (
         <div className="sticky bottom-0 -mx-1 flex items-center justify-between gap-3 rounded-xl bg-white/95 px-4 py-3 shadow-card backdrop-blur">
           <p className="text-[12.5px] text-ink-soft">
             {changed.length ? `${changed.length} change${changed.length === 1 ? "" : "s"} not saved` : `Last changed ${formatDate(s.updatedAt, true)}`}

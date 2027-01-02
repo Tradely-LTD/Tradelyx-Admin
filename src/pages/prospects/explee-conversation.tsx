@@ -3,7 +3,9 @@ import { Ban, Mail, RefreshCw, Reply } from "lucide-react";
 import { toast } from "react-toastify";
 
 import { Btn, Skeleton, formatDate } from "@/common/ui/kit";
+import { errorText } from "./options";
 import { ProspectDetail, SendResult, Thread, useEmailProspectMutation, useGetProspectThreadQuery, useReplyInExpleeMutation } from "./prospects-api";
+import { useProspectAccess } from "./use-prospect-access";
 
 /**
  * A hot lead from Explee (our cold-email platform): their live email
@@ -11,9 +13,12 @@ import { ProspectDetail, SendResult, Thread, useEmailProspectMutation, useGetPro
  *
  * - Reply in this thread: sent by Explee from the mailbox that first wrote to
  *   them, so it lands in the same conversation. Plain text only, no banner.
- * - Send from TradelyX email: our own address with the TradelyX banner. Their
- *   answers then reach the TradelyX inbox, not this page, and Explee is told
- *   to stop its follow-ups.
+ * - Send from TradelyX email: our own address with the TradelyX banner, and
+ *   Explee is told to stop its follow-ups. With receiving switched on
+ *   (features.repliesEnabled) their answers appear in History; otherwise they
+ *   reach only the TradelyX inbox.
+ *
+ * Once they are marked Not interested nobody can email them from here.
  */
 
 const field = "w-full rounded-lg border-0 bg-white px-3 text-[13.5px] text-ink shadow-sm ring-1 ring-inset ring-rule focus:outline-none focus:ring-2 focus:ring-brand-900";
@@ -29,8 +34,19 @@ export function announce(result: SendResult, sent: string) {
   if (result.data.warning) toast.warn(result.data.warning, { position: "top-right", autoClose: false });
 }
 
+/** Stands in for every email form of someone who said no (the API refuses those emails too) */
+export function NotInterestedNotice() {
+  return (
+    <p className="flex items-start gap-2 rounded-lg bg-paper px-3 py-2.5 text-[13px] text-ink-soft">
+      <Ban size={15} className="mt-0.5 shrink-0" aria-hidden />
+      <span>This prospect is marked Not interested, so they can't be emailed. If that has changed, change their status first, from the ⋯ menu in the Prospects list.</span>
+    </p>
+  );
+}
+
 export default function ExpleeConversation({ p }: { p: ProspectDetail }) {
   const { data: thread, isLoading, isError, refetch, isFetching } = useGetProspectThreadQuery(p.id);
+  const { features } = useProspectAccess();
   const [mode, setMode] = useState<"thread" | "tradelyx">("thread");
   const lastSubject = [...(thread?.messages ?? [])].reverse().find((m) => m.subject)?.subject ?? null;
 
@@ -55,17 +71,23 @@ export default function ExpleeConversation({ p }: { p: ProspectDetail }) {
         <Messages thread={thread} />
       )}
 
-      <div className="mb-2 mt-4 flex flex-wrap gap-1.5">
-        {([["thread", "Reply in this thread"], ["tradelyx", "Send from TradelyX email"]] as const).map(([k, label]) => (
-          <button key={k} type="button" onClick={() => setMode(k)} aria-pressed={mode === k} className={`cursor-pointer rounded-full px-3 py-1.5 text-[12.5px] font-semibold ${mode === k ? "bg-brand-950 text-white" : "bg-white text-ink-soft ring-1 ring-inset ring-rule hover:text-ink"}`}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {mode === "thread" ? (
-        <ThreadReply p={p} thread={thread} />
+      {features && p.status === "not_interested" ? (
+        <div className="mt-4"><NotInterestedNotice /></div>
       ) : (
-        <TradelyxEmail p={p} defaultSubject={lastSubject ? (/^re:/i.test(lastSubject) ? lastSubject : `Re: ${lastSubject}`) : ""} />
+        <>
+          <div className="mb-2 mt-4 flex flex-wrap gap-1.5">
+            {([["thread", "Reply in this thread"], ["tradelyx", "Send from TradelyX email"]] as const).map(([k, label]) => (
+              <button key={k} type="button" onClick={() => setMode(k)} aria-pressed={mode === k} className={`cursor-pointer rounded-full px-3 py-1.5 text-[12.5px] font-semibold ${mode === k ? "bg-brand-950 text-white" : "bg-white text-ink-soft ring-1 ring-inset ring-rule hover:text-ink"}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {mode === "thread" ? (
+            <ThreadReply p={p} thread={thread} />
+          ) : (
+            <TradelyxEmail p={p} defaultSubject={lastSubject ? (/^re:/i.test(lastSubject) ? lastSubject : `Re: ${lastSubject}`) : ""} />
+          )}
+        </>
       )}
     </section>
   );
@@ -83,7 +105,7 @@ function Messages({ thread }: { thread: Thread }) {
               {m.at ? ` · ${formatDate(m.at, true)}` : ""}
             </p>
             {m.subject && i === 0 && <p className="mb-1 text-[12px] font-semibold">{m.subject}</p>}
-            <p className="whitespace-pre-line text-ink-soft">{m.body || "(no text)"}</p>
+            <p dir="auto" className="whitespace-pre-line text-ink-soft [overflow-wrap:anywhere]">{m.body || "(no text)"}</p>
             {!!m.attachments.length && <p className="mt-1 text-[11.5px] text-ink-faint">Attached: {m.attachments.join(", ")}</p>}
           </div>
         </li>
@@ -102,8 +124,8 @@ function ThreadReply({ p, thread }: { p: ProspectDetail; thread?: Thread }) {
       const result = await send({ id: p.id, body, close }).unwrap();
       setBody("");
       announce(result, close ? "Reply sent and marked not interested." : "Reply sent.");
-    } catch (err: any) {
-      toast.error(err?.data?.error || "The reply didn't send", { position: "top-right" });
+    } catch (err) {
+      toast.error(errorText(err, "The reply didn't send"), { position: "top-right" });
     }
   };
 
@@ -130,6 +152,7 @@ export function TradelyxEmail({ p, defaultSubject, defaultBody = "", onSent }: {
   const [subject, setSubject] = useState(defaultSubject);
   const [body, setBody] = useState(defaultBody);
   const [send, { isLoading }] = useEmailProspectMutation();
+  const { features } = useProspectAccess();
 
   const submit = async () => {
     try {
@@ -137,8 +160,8 @@ export function TradelyxEmail({ p, defaultSubject, defaultBody = "", onSent }: {
       setBody("");
       announce(result, `Email sent to ${p.email}.`);
       onSent?.();
-    } catch (err: any) {
-      toast.error(err?.data?.error || "The email didn't send", { position: "top-right" });
+    } catch (err) {
+      toast.error(errorText(err, "The email didn't send"), { position: "top-right" });
     }
   };
 
@@ -151,7 +174,7 @@ export function TradelyxEmail({ p, defaultSubject, defaultBody = "", onSent }: {
       <label htmlFor="tradelyx-email" className="sr-only">Message</label>
       <textarea id="tradelyx-email" value={body} onChange={(e) => setBody(e.target.value)} rows={8} placeholder="Write your message." className={`${field} py-2.5 leading-relaxed`} />
       <p className="mt-1.5 text-[12px] text-ink-faint">
-        Sent to {p.email} from TradelyX's own address, with the TradelyX banner. Their answer goes to the TradelyX inbox, not this page.
+        Sent to {p.email} from TradelyX's own address, with the TradelyX banner. {features?.repliesEnabled ? "Their answer will appear in History below." : "Their answer goes to the TradelyX inbox, not this page."}
         {p.explee && !p.explee.suppressedAt ? " Explee will stop its follow-ups." : ""}
       </p>
       <div className="mt-2 flex justify-end">

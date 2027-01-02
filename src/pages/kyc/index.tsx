@@ -94,7 +94,7 @@ const KycReview: React.FC = () => {
                     </td>
                     <td className="px-3 py-3">
                       <span className="text-ink">{row.companyName || "—"}</span>
-                      {row.hasCompanyDocument && <Pill tone="green" className="ml-2">CAC sent</Pill>}
+                      {row.hasCompanyDocument && <Pill tone="green" className="ml-2">Company document sent</Pill>}
                     </td>
                     <td className="px-3 py-3">
                       <p className="text-ink">{DOC_LABELS[row.documentType ?? ""] ?? row.documentType ?? "—"}</p>
@@ -191,7 +191,7 @@ function ReviewModal({ userId, onClose }: { userId: string; onClose: () => void 
           <div className="grid gap-4 md:grid-cols-2">
             <Document title="ID document" url={sub.documents.idDocumentUrl} />
             <Document title="Holding the ID" url={sub.documents.selfieUrl} />
-            {sub.documents.companyDocUrl && <Document title="Company registration (CAC)" url={sub.documents.companyDocUrl} />}
+            {sub.documents.companyDocUrl && <Document title="Company registration document" url={sub.documents.companyDocUrl} />}
           </div>
           <p className="text-[12px] text-ink-faint">Document links expire 15 minutes after this window opened. Close and reopen it for fresh ones.</p>
 

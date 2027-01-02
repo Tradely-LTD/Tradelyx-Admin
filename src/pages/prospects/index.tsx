@@ -131,8 +131,10 @@ export default function ProspectsPage() {
   // Says so when it didn't save: the row would otherwise just keep its old status
   const changeStatus = async (id: string, next: ProspectStatus) => {
     try {
-      await update({ id, status: next }).unwrap();
+      const result = await update({ id, status: next }).unwrap();
       toast.success(`Marked as ${STATUS[next].label.toLowerCase()}`, { position: "top-right" });
+      // Saved here, but Explee may still be emailing them: stays up until staff close it
+      if (result?.data?.warning) toast.warn(result.data.warning, { position: "top-right", autoClose: false });
     } catch (err) {
       toast.error(errorText(err, "The status wasn't saved. Try again."), { position: "top-right" });
     }

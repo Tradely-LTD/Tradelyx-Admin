@@ -46,7 +46,6 @@ export default function ConversationsPage() {
       {() => (
         <>
           <PageHeader
-            eyebrow="Trust & safety"
             title="Flagged & reported conversations"
             description="Buyer–seller conversations a participant reported, or where someone shared contact details to take the deal off TradelyX. Opening one is read-only and recorded in Activity. Nobody is told when you look."
           />

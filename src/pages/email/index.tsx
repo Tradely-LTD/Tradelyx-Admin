@@ -53,7 +53,6 @@ export default function EmailLandingPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Communication"
         title="Direct email"
         description="Every email staff have sent, and where to write a new one to people you pick. For a whole group, use Outreach."
         actions={

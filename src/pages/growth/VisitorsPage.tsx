@@ -39,7 +39,6 @@ export default function VisitorsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Overview"
         title="Visitors"
         description="Everyone who opens the website, signed up or not, once a day per person (anonymous; nobody is named), and how many go on to sign up. Recorded from 27 Oct 2026; countries are in Hotjar."
       />

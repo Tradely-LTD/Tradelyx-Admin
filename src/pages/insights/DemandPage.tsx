@@ -37,7 +37,6 @@ export default function DemandPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Marketplace"
         title="Demand"
         description="What buyers want, and where. The requests nobody quoted and the searches that found nothing are the products to find suppliers for."
       />

@@ -40,6 +40,9 @@ import MembershipsPage from "./pages/memberships";
 import MemberDetailPage from "./pages/memberships/member-detail";
 import MembershipPaymentsPage from "./pages/membership-payments";
 import AutomatedContactPage from "./pages/automated-contact";
+import AttentionPage from "./pages/attention";
+import QuotesPage from "./pages/attention/QuotesPage";
+import InterestPage from "./pages/attention/InterestPage";
 
 function AppRouter() {
   return (
@@ -68,6 +71,9 @@ function AppRouter() {
           <Route path="automated-contact" element={<AutomatedContactPage />} />
           <Route path="activity" element={<ActivityPage />} />
           <Route path="requests" element={<RequestsPage />} />
+          <Route path="attention" element={<AttentionPage />} />
+          <Route path="quotes" element={<QuotesPage />} />
+          <Route path="interest" element={<InterestPage />} />
           <Route path="agents" element={<AgentsPage />} />
           <Route path="disputes" element={<DisputesPage />} />
           <Route path="disputes/:id" element={<DisputeDetailPage />} />

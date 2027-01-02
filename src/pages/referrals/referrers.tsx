@@ -41,7 +41,6 @@ export default function Referrers() {
   return (
     <>
       <PageHeader
-        eyebrow="People"
         title="Referrals"
         description="Everyone whose referral code has brought people onto TradelyX. The strongest referrers are your natural agents: make them one and they earn on their people's orders."
         actions={

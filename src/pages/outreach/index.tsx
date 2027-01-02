@@ -28,7 +28,6 @@ export default function OutreachPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Communication"
         title="Outreach"
         description="Get people over the line: finish their store, list a product, verify, post a first request. Each email is personalised, carries an unsubscribe link, and never reaches the same person twice in a week."
       />

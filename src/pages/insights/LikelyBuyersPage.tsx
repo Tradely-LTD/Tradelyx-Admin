@@ -28,7 +28,6 @@ export default function LikelyBuyersPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Communication"
         title="Likely buyers"
         description="Buyers active in the last 30 days, scored on what they did. The reasons behind each score are shown, and a score fades after a week of quiet. Hot buyers are added to the call list on their own once a week."
       />

@@ -96,6 +96,8 @@ const ICON: Record<string, { icon: typeof History; tone: string }> = {
   "seller_profile.edited": { icon: Store, tone: "bg-sky-50 text-sky-800" },
   "campaign.sent": { icon: Megaphone, tone: "bg-brand-50 text-brand-900" },
   "notification.broadcast": { icon: Bell, tone: "bg-brand-50 text-brand-900" },
+  "chat.reminded": { icon: Bell, tone: "bg-sky-50 text-sky-800" },
+  "bank_account.reminded": { icon: Bell, tone: "bg-sky-50 text-sky-800" },
   "request.closed": { icon: FileX, tone: "bg-danger-soft text-danger-deep" },
   "agent.approved": { icon: ShieldCheck, tone: "bg-brand-50 text-brand-900" },
   "agent.paid": { icon: Bell, tone: "bg-brand-50 text-brand-900" },
@@ -174,7 +176,6 @@ export default function ActivityPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Overview"
         title="Activity"
         description="What staff have done, to whom and when: verifications, approvals, edits, removals and messages sent. Recorded automatically; nobody can edit it."
       />

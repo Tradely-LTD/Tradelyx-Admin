@@ -28,7 +28,6 @@ export default function MembershipsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Finance"
         title="Memberships"
         description="Members' plans, payments and receipts. Grant a plan after a bank transfer, extend or cancel one, waive the joining fee, record a refund."
         actions={<ReceiptLookup />}

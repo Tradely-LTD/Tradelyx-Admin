@@ -49,7 +49,6 @@ export default function CallsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Communication"
         title="Calls"
         description="Who to phone today and what to ask. Calls appear on their own when quotes go unpaid, requests get no quotes, messages go unanswered, ID checks get stuck or orders lapse. Record what happened so the next person knows."
       />

@@ -74,7 +74,6 @@ const UserManagement = () => {
   return (
     <>
       <PageHeader
-        eyebrow="People"
         title="Users"
         description="Everyone on TradelyX. Open a person to see which setup steps they've done, and nudge them about the rest."
       />

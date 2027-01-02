@@ -45,7 +45,7 @@ const KycReview: React.FC = () => {
 
   return (
     <>
-      <PageHeader eyebrow="Trust" title="KYC review" description="Check each person's ID against the photo of them holding it, then approve, or say exactly what to fix." />
+      <PageHeader title="KYC review" description="Check each person's ID against the photo of them holding it, then approve, or say exactly what to fix." />
 
       <Card className="overflow-hidden">
         <div className="border-b border-rule px-5 py-4">

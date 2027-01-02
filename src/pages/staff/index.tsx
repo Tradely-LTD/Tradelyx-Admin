@@ -57,7 +57,6 @@ export default function StaffPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Team"
         title="Staff"
         description="Who works in the admin panel, and which sections each person can use. Changes take effect within a minute and are recorded in the activity log."
         actions={

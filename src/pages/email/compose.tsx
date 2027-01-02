@@ -24,7 +24,6 @@ const EmailComposePage = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Communication"
         title="Write an email"
         description="To one person or a few you pick. It goes out in the TradelyX layout, with an unsubscribe link, and shows up in the history."
         actions={<Btn variant="secondary" icon={<ArrowLeft size={15} />} onClick={() => navigate(appPaths.emails)}>Direct email</Btn>}

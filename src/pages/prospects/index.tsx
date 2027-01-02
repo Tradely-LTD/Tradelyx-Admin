@@ -98,7 +98,6 @@ export default function ProspectsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Growth"
         title="Prospects"
         description="Businesses to bring onto TradelyX. Each is contacted one at a time with a prepared message, never in bulk: mass messages get Instagram and WhatsApp accounts blocked."
         actions={

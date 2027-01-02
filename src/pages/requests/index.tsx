@@ -99,7 +99,6 @@ export default function RequestsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Marketplace"
         title="Buyer requests"
         description="Every request buyers have posted. Unclear ones are flagged: nudge the buyer to add detail, fix it for them, or close one that can't be saved. You can also post a request for a buyer."
         actions={<Btn icon={<Plus size={16} />} onClick={() => setForm({ open: true, request: null })}>Post for a buyer</Btn>}

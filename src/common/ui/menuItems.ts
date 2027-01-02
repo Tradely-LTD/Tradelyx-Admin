@@ -41,7 +41,7 @@ export interface MenuItem {
   /** Left out when this other page is open to them, because that page contains it */
   unless?: string;
   /** Key into the live counts the layout fetches, shown as a badge */
-  badge?: "kycPending" | "agentsApplied" | "conversationsNew" | "attention";
+  badge?: "kycPending" | "agentsApplied" | "conversationsNew" | "attention" | "prospectReplies";
 }
 
 /**
@@ -171,7 +171,7 @@ const ALL_GROUPS: { label: string; hubs: MenuHub[] }[] = [
         icon: Target,
         label: "Prospects",
         items: [
-          { icon: Target, label: "Prospects", path: "/prospects", description: "Businesses to bring onto TradelyX, contacted one at a time", roles: ["admin", "country_admin", "agent"], section: "growth" },
+          { icon: Target, label: "Prospects", path: "/prospects", description: "Businesses to bring onto TradelyX, contacted one at a time", roles: ["admin", "country_admin", "agent"], section: "growth", badge: "prospectReplies" },
           {
             icon: MapPin,
             label: "Lead review",

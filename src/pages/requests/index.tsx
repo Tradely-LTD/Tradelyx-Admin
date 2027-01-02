@@ -107,7 +107,7 @@ export default function RequestsPage() {
 
       <ReadingSummaryCard />
 
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
+      <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center">
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter">
           {filters.map((f) => (
             <button
@@ -125,7 +125,7 @@ export default function RequestsPage() {
             </button>
           ))}
         </div>
-        <div className="relative lg:ml-auto lg:w-72">
+        <div className="relative xl:ml-auto xl:w-72">
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" />
           <input
             value={search}
@@ -150,10 +150,10 @@ export default function RequestsPage() {
               const name = r.buyerName || r.buyerEmail || "the buyer";
               const qty = r.quantity ? `${formatNumber(Number(r.quantity))} ${r.unit ?? ""}`.trim() : "No quantity";
               return (
-                <li key={r.id} className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-start">
-                  <div className="min-w-0 flex-1">
+                <li key={r.id} className="px-5 py-5">
+                  <div className="min-w-0 max-w-4xl break-words">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-semibold text-ink">{r.title || r.productName || "Untitled request"}</p>
+                      <p className="min-w-0 font-semibold text-ink">{r.title || r.productName || "Untitled request"}</p>
                       {r.closedAt ? <Pill tone="gray">Closed</Pill> : <Pill tone="green" dot>Open</Pill>}
                       {r.postedBy && <Pill tone="blue">Posted by staff</Pill>}
                       {r.lpo?.attached ? (
@@ -187,7 +187,8 @@ export default function RequestsPage() {
                       </p>
                     )}
                   </div>
-                  <div className="flex shrink-0 flex-wrap gap-1.5">
+                  {/* Under the text, not beside it: an LPO request has seven buttons, which left the text no width */}
+                  <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
                     {r.quotes > 0 && (
                       <Btn size="sm" variant="secondary" icon={<Receipt size={14} />} onClick={() => setQuotesFor(r)}>
                         {r.quotes === 1 ? "1 quote" : `${formatNumber(r.quotes)} quotes`}
@@ -227,15 +228,20 @@ export default function RequestsPage() {
                         <Btn size="sm" variant="secondary" icon={<Mail size={14} />}>Nudge buyer</Btn>
                       </Link>
                     )}
-                    {!r.closedAt && (
-                      <Btn size="sm" variant="danger" icon={<XCircle size={14} />} onClick={() => { setClosing(r); setReason(""); }}>
-                        Close
-                      </Btn>
-                    )}
-                    {r.lpo?.attached && (
-                      <Btn size="sm" variant="danger" icon={<Unlink size={14} />} onClick={() => setRemovingLpo(r)}>
-                        Remove LPO
-                      </Btn>
+                    {/* Kept apart from the everyday buttons, so neither is hit by mistake */}
+                    {(!r.closedAt || r.lpo?.attached) && (
+                      <div className="flex flex-wrap gap-1.5 sm:ml-auto">
+                        {!r.closedAt && (
+                          <Btn size="sm" variant="danger" icon={<XCircle size={14} />} onClick={() => { setClosing(r); setReason(""); }}>
+                            Close
+                          </Btn>
+                        )}
+                        {r.lpo?.attached && (
+                          <Btn size="sm" variant="danger" icon={<Unlink size={14} />} onClick={() => setRemovingLpo(r)}>
+                            Remove LPO
+                          </Btn>
+                        )}
+                      </div>
                     )}
                   </div>
                 </li>

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useDebounce } from "react-use";
 import Pagination from "rc-pagination";
 import { toast } from "react-toastify";
-import { Download, ExternalLink, FileQuestion, FileText, Mail, Pencil, Plus, Search, Unlink, XCircle } from "lucide-react";
+import { Download, ExternalLink, FileQuestion, FileText, Mail, Pencil, Plus, Receipt, Search, Unlink, XCircle } from "lucide-react";
 
 import {
   RequestFilter,
@@ -13,6 +13,7 @@ import {
   useLazyGetRequestLpoDocumentQuery,
 } from "./requests-api";
 import RemoveLpoDialog from "./RemoveLpoDialog";
+import QuotesDrawer from "./QuotesDrawer";
 import RequestFormDrawer from "./RequestFormDrawer";
 import { ReadingSummaryCard } from "./ReadingSummaryCard";
 import { Btn, Card, Confirm, EmptyState, PageHeader, Pill, Skeleton, formatDate, formatNumber } from "@/common/ui/kit";
@@ -24,6 +25,9 @@ import { Btn, Card, Confirm, EmptyState, PageHeader, Pill, Skeleton, formatDate,
  * posted before that (like "20 tons" with no product) is flagged here. Staff
  * nudge the buyer with a ready-made email linking straight to that request,
  * where the buyer can now edit it, or close a request that can't be saved.
+ *
+ * "Quotes" opens every quote a request received, with the seller's contact
+ * details, so staff can catch a bad quote and call whoever sent it.
  *
  * Requests backed by a purchase order (LPO) carry an "LPO · PO number" pill.
  * Staff open the document through a fresh 15-minute signed link on each
@@ -49,6 +53,7 @@ export default function RequestsPage() {
   const [reason, setReason] = useState("");
   const [removingLpo, setRemovingLpo] = useState<StaffRequest | null>(null);
   const [openingLpo, setOpeningLpo] = useState<string | null>(null);
+  const [quotesFor, setQuotesFor] = useState<StaffRequest | null>(null);
   // Post for a buyer (form open, no request) or edit one
   const [form, setForm] = useState<{ open: boolean; request: StaffRequest | null }>({ open: false, request: null });
   useDebounce(() => { setDebounced(search.trim()); setPage(1); }, 350, [search]);
@@ -85,6 +90,7 @@ export default function RequestsPage() {
 
   const filters: { value: RequestFilter; label: string; count?: number }[] = [
     { value: "needs_detail", label: "Needs detail", count: counts?.needsDetail },
+    { value: "quoted", label: "With quotes", count: counts?.quoted },
     { value: "open", label: "Open", count: counts?.open },
     { value: "closed", label: "Closed" },
     { value: "all", label: "All", count: counts?.all },
@@ -182,6 +188,11 @@ export default function RequestsPage() {
                     )}
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-1.5">
+                    {r.quotes > 0 && (
+                      <Btn size="sm" variant="secondary" icon={<Receipt size={14} />} onClick={() => setQuotesFor(r)}>
+                        {r.quotes === 1 ? "1 quote" : `${formatNumber(r.quotes)} quotes`}
+                      </Btn>
+                    )}
                     <a href={`${WEB_URL}/rfq/${r.id}`} target="_blank" rel="noreferrer">
                       <Btn size="sm" variant="ghost" icon={<ExternalLink size={14} />}>View</Btn>
                     </a>
@@ -270,6 +281,7 @@ export default function RequestsPage() {
       </Confirm>
 
       <RemoveLpoDialog request={removingLpo} onClose={() => setRemovingLpo(null)} />
+      <QuotesDrawer request={quotesFor} onClose={() => setQuotesFor(null)} />
       <RequestFormDrawer open={form.open} request={form.request} onClose={() => setForm({ open: false, request: null })} />
     </>
   );

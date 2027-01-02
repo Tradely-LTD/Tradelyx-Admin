@@ -51,7 +51,59 @@ export interface StaffRequest {
   lpo: StaffRequestLpo;
 }
 
-export type RequestFilter = "needs_detail" | "open" | "closed" | "all";
+export type RequestFilter = "needs_detail" | "quoted" | "open" | "closed" | "all";
+
+export type QuoteStatus = "payable" | "locked" | "awarded" | "expired" | "closed" | "unpriced" | "needs_revision";
+
+/** One version of a quote, as saved (TradelyBackend quotes/types.ts QuoteVersionDTO) */
+export interface StaffQuoteVersion {
+  id: string;
+  versionNumber: number;
+  currency: string;
+  goodsPrice: number | null;
+  deliveryTerm: "included" | "excluded" | "separate_fee" | null;
+  deliveryFee: number;
+  incoterm: string | null;
+  differsFromRequest: boolean;
+  feePayer: "buyer" | "seller";
+  money: { quoteTotal: number; platformFee: number; amountCharged: number; sellerReceives: number } | null;
+  inspectionWindowDays: number | null;
+  legacyInspectionPeriod: string | null;
+  quantity: number | null;
+  unit: string | null;
+  legacyQuantity: string | null;
+  validUntil: string | null;
+  paymentTerms: string | null;
+  paymentNotes: string | null;
+  note: string | null;
+  createdAt: string | null;
+}
+
+/** A quote on a request as the buyer sees it, plus how to reach the seller (TradelyBackend rfq/staffQuotes.ts) */
+export interface StaffQuote {
+  replyId: string;
+  seller: {
+    id: string;
+    name: string;
+    companyName: string | null;
+    location: string | null;
+    verified: boolean;
+    rating: { average: number | null; count: number };
+    email: string | null;
+    phone: string | null;
+  };
+  current: StaffQuoteVersion;
+  revised: boolean;
+  status: QuoteStatus;
+  fitsRemaining: boolean;
+  paymentAvailable: boolean;
+  paymentUnavailableMessage: string | null;
+  lowestInCurrency?: boolean;
+  deliveryUnspecified: boolean;
+  liveEscrow: { id: string; status: string; versionNumber: number | null } | null;
+  /** Newest first; the first one is `current` */
+  versions: StaffQuoteVersion[];
+}
 
 /** The backend's own words from a failed call ({ message, error }), else the fallback. */
 const errorMessage = (err: unknown, fallback: string) => {
@@ -77,11 +129,16 @@ export type ReadingSummary = {
 export const requestsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getStaffRequests: builder.query<
-      { data: StaffRequest[]; counts: { all: number; open: number; needsDetail: number }; pagination: { total: number; totalPages: number } },
+      { data: StaffRequest[]; counts: { all: number; open: number; needsDetail: number; quoted?: number }; pagination: { total: number; totalPages: number } },
       { filter: RequestFilter; page: number; limit: number; search?: string }
     >({
       query: (params) => ({ url: "/rfq/admin/list", params }),
       providesTags: ["REQUESTS"],
+    }),
+    getRequestQuotes: builder.query<{ data: { quotes: StaffQuote[] } }, { id: string }>({
+      query: ({ id }) => ({ url: `/rfq/admin/${id}/quotes` }),
+      // Quotes change while staff work: always read them fresh
+      keepUnusedDataFor: 0,
     }),
     closeRequest: builder.mutation<unknown, { id: string; reason?: string }>({
       query: ({ id, reason }) => ({ url: `/rfq/admin/${id}/close`, method: Methods.Post, body: { reason } }),
@@ -146,6 +203,7 @@ export const requestsApi = baseApi.injectEndpoints({
 export const {
   useGetStaffRequestsQuery,
   useGetReadingSummaryQuery,
+  useGetRequestQuotesQuery,
   useCloseRequestMutation,
   useLazyGetRequestLpoDocumentQuery,
   useRemoveRequestLpoMutation,

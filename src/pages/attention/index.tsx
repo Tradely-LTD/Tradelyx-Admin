@@ -1,12 +1,9 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertCircle, BellRing, CheckCircle2, PhoneCall } from "lucide-react";
+import { AlertCircle, BellRing, CheckCircle2 } from "lucide-react";
 
 import { Btn, Card, EmptyState, PageHeader, Pill, Skeleton, Tabs, formatDate } from "@/common/ui/kit";
-import { useUserSlice } from "@/pages/auth/authSlice";
-import { useAddBuyerCallMutation } from "@/pages/insights/insights-api";
 import QuotesDrawer from "@/pages/requests/QuotesDrawer";
-import { can, useGetMyAccessQuery } from "@/pages/staff/staff-api";
 import {
   PaymentProblem,
   QuoteRow,
@@ -16,6 +13,7 @@ import {
   useRemindChatMutation,
   WaitingChat,
 } from "./attention-api";
+import AddCall from "./AddCall";
 import { ATTENTION_TABS, TabKey } from "./tabs";
 import { isStaff, money, PersonBlock, remindedText, remindedWithin, waited } from "./parts";
 
@@ -205,18 +203,5 @@ function ExpiringRow({ quote: q, onOpen }: { quote: QuoteRow; onOpen: () => void
       }
       actions={<Btn size="sm" variant="secondary" onClick={onOpen}>See the quote</Btn>}
     />
-  );
-}
-
-/** Puts the person on the shared call list (Calls page), for staff who use it. */
-function AddCall({ userId, title, context }: { userId: string; title: string; context: string }) {
-  const { loginResponse } = useUserSlice();
-  const { data: access } = useGetMyAccessQuery(undefined, { skip: !loginResponse });
-  const [add, { isLoading, isSuccess }] = useAddBuyerCallMutation();
-  if (!can(access, "growth")) return null;
-  return (
-    <Btn size="sm" variant="secondary" icon={<PhoneCall size={14} />} loading={isLoading} disabled={isSuccess} onClick={() => add({ subjectUserId: userId, title, context })}>
-      {isSuccess ? "On the call list" : "Add to calls"}
-    </Btn>
   );
 }

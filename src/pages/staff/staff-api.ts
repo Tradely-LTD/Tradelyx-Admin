@@ -7,7 +7,7 @@ import { Methods } from "@/utils/enums";
  * "outreach") are never part of full access: they count only when listed by name.
  */
 export type LegacySection = "people" | "catalog" | "finance" | "growth" | "staff" | "view";
-export type OptInSection = "conversations" | "outreach";
+export type OptInSection = "conversations" | "outreach" | "contacts";
 export type Section = LegacySection | OptInSection;
 export type Access = Section[] | null;
 
@@ -38,7 +38,19 @@ export const OPT_IN_SECTIONS: { key: OptInSection; label: string; detail: string
   },
 ];
 
-const isOptIn = (s: Section) => OPT_IN_SECTIONS.some((o) => o.key === s);
+/**
+ * Customers' phone numbers and emails. Granted by name to staff with limited
+ * access; full access and staff managers always have it. The API removes the
+ * details for everyone else (TradelyBackend services/contactClearance).
+ */
+export const CONTACTS_SECTION: { key: OptInSection; label: string; detail: string } = {
+  key: "contacts",
+  label: "Contact details",
+  detail: "See customers' phone numbers and emails on Needs attention, Quotes, Store views and Buyer requests, and who visited a store.",
+};
+export const canSeeContacts = (access: Access | undefined) => access === null || Boolean(access?.includes("staff") || access?.includes("contacts"));
+
+const isOptIn = (s: Section) => s === "contacts" || OPT_IN_SECTIONS.some((o) => o.key === s);
 
 /** Ready-made sets for the common jobs (legacy sections only, by design) */
 export const PRESETS: { label: string; access: Access }[] = [
@@ -80,7 +92,8 @@ const NOT_WITH_VIEW: OptInSection[] = ["conversations", "outreach"];
  * explicit, because null would drop it.
  */
 export const normalizeAccess = (sections: Section[]): Access => {
-  const unique = [...new Set(sections)];
+  // Staff managers have Contact details anyway, so it is never stored beside "staff"
+  const unique = [...new Set(sections)].filter((s) => s !== "contacts" || !sections.includes("staff"));
   const legacy = LEGACY_KEYS();
   return unique.length === legacy.length && legacy.every((k) => unique.includes(k)) ? null : unique;
 };
@@ -146,7 +159,7 @@ const fullWithoutView = (current: Section[]) => {
 export const accessLabel = (access: Access) => {
   if (access === null) return "Full access";
   if (!access.length) return "No access";
-  return [...SECTIONS, ...OPT_IN_SECTIONS].filter((s) => access.includes(s.key)).map((s) => s.label).join(", ");
+  return [...SECTIONS, ...OPT_IN_SECTIONS, CONTACTS_SECTION].filter((s) => access.includes(s.key)).map((s) => s.label).join(", ");
 };
 
 /** Can open the page at all: their section, or view-only for anything not sensitive (never an opt-in section) */

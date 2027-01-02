@@ -1,13 +1,16 @@
 import { ReactNode, useState } from "react";
-import { Eye } from "lucide-react";
+import { Eye, Users } from "lucide-react";
 
 import { Btn, Card, EmptyState, PageHeader, Pill, Skeleton, Tabs, formatNumber } from "@/common/ui/kit";
-import { useGetInterestQuery } from "./attention-api";
+import { useUserSlice } from "@/pages/auth/authSlice";
+import { canSeeContacts, useGetMyAccessQuery } from "@/pages/staff/staff-api";
+import { Person, useGetInterestQuery } from "./attention-api";
+import VisitorsDrawer from "./VisitorsDrawer";
 import { PersonBlock } from "./parts";
 
 /**
  * Which stores and products people look at, and whether looking turns into
- * asking. Counts only: who looked is never shown.
+ * asking. Who visited opens in a drawer, for staff with Contact details.
  */
 type View = "stores" | "products";
 
@@ -15,6 +18,9 @@ export default function InterestPage() {
   const [days, setDays] = useState(30);
   const [view, setView] = useState<View>("stores");
   const { data, isLoading, isError, isFetching, refetch } = useGetInterestQuery(days);
+  const { loginResponse } = useUserSlice();
+  const { data: access } = useGetMyAccessQuery(undefined, { skip: !loginResponse });
+  const [visitorsOf, setVisitorsOf] = useState<Person | null>(null);
   const stores = data?.data.stores ?? [];
   const products = data?.data.products ?? [];
   const empty = view === "stores" ? !stores.length : !products.length;
@@ -41,7 +47,18 @@ export default function InterestPage() {
         ) : (
           <ul className="divide-y divide-rule">
             {view === "stores"
-              ? stores.map((s) => <Item key={s.seller.id} block={<PersonBlock label="Store" person={s.seller} />} views={s.views} visitors={s.visitors} asked={s.messages} askedLabel="Messages" />)
+              ? stores.map((s) => <Item key={s.seller.id} block={
+                      <>
+                        <PersonBlock label="Store" person={s.seller} />
+                        {s.signedIn > 0 && canSeeContacts(access) && (
+                          <div className="mt-3">
+                            <Btn size="sm" variant="secondary" icon={<Users size={14} />} onClick={() => setVisitorsOf(s.seller)}>
+                              See who visited ({s.signedIn})
+                            </Btn>
+                          </div>
+                        )}
+                      </>
+                    } views={s.views} visitors={s.visitors} asked={s.messages} askedLabel="Messages" />)
               : products.map((p) => (
                   <Item
                     key={p.id}
@@ -64,6 +81,7 @@ export default function InterestPage() {
         )}
       </Card>
       {!empty && !isLoading && !isError && <p className="mt-3 text-[12.5px] text-ink-faint">The 50 most viewed. One view is one visitor opening one page on one day.</p>}
+      <VisitorsDrawer seller={visitorsOf} days={days} onClose={() => setVisitorsOf(null)} />
     </>
   );
 }

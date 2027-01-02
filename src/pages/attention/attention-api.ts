@@ -8,7 +8,7 @@ import { Methods } from "@/utils/enums";
  * modules/attention), every quote, and what people look at. Messages come as
  * who, about what and since when; the API never sends their text.
  */
-export type Person = { id: string; name: string; company: string | null; role: string | null; phone: string | null; email: string | null };
+export type Person = { id: string; name: string; company: string | null; role: string | null; phone: string | null; email: string | null; contactHidden?: boolean };
 
 export interface WaitingChat {
   from: Person;
@@ -71,8 +71,15 @@ export interface Attention {
 }
 
 export interface Interest {
-  stores: { seller: Person; views: number; visitors: number; messages: number }[];
+  stores: { seller: Person; views: number; visitors: number; signedIn: number; messages: number }[];
   products: { id: string; title: string; verified: boolean; views: number; visitors: number; asked: number; seller: Person }[];
+}
+
+export interface StoreVisitors {
+  seller: Person;
+  people: { person: Person; views: number; lastAt: string; products: string[]; messaged: boolean; marketingOptOut: boolean }[];
+  anonymous: number;
+  sources: { source: string; visitors: number }[];
 }
 
 type ApiFailure = { error?: { data?: { message?: string; error?: string } } };
@@ -113,7 +120,11 @@ export const attentionApi = baseApi.injectEndpoints({
     getInterest: builder.query<{ data: Interest; days: number }, number>({
       query: (days) => ({ url: "/attention/interest", params: { days } }),
     }),
+    /** Needs Contact details access: who visited a store while signed in */
+    getStoreVisitors: builder.query<{ data: StoreVisitors }, { sellerId: string; days: number }>({
+      query: ({ sellerId, days }) => ({ url: `/attention/interest/${sellerId}/visitors`, params: { days } }),
+    }),
   }),
 });
 
-export const { useGetAttentionQuery, useRemindChatMutation, useRemindBankMutation, useGetAllQuotesQuery, useGetInterestQuery } = attentionApi;
+export const { useGetAttentionQuery, useRemindChatMutation, useRemindBankMutation, useGetAllQuotesQuery, useGetInterestQuery, useGetStoreVisitorsQuery } = attentionApi;

@@ -2,6 +2,7 @@ import { AlertCircle, Mail, MessageCircle, Phone, Receipt } from "lucide-react";
 
 import { Btn, Card, Drawer, EmptyState, Pill, Skeleton, Tone, formatDate, formatNumber } from "@/common/ui/kit";
 import { money as fullMoney } from "@/pages/orders/labels";
+import { CONTACT_HIDDEN } from "@/pages/attention/parts";
 import { whatsappNumber } from "@/pages/products/components/whatsapp-nudge";
 import { QuoteStatus, StaffQuote, StaffQuoteVersion, StaffRequest, useGetRequestQuotesQuery } from "./requests-api";
 
@@ -182,7 +183,7 @@ function QuoteCard({ quote: q, request }: { quote: StaffQuote; request: QuotedRe
             )}
           </div>
         ) : (
-          <p className="mt-4 text-[13px] text-ink-soft">This seller has no phone or email on file.</p>
+          <p className="mt-4 text-[13px] text-ink-soft">{q.seller.contactHidden ? CONTACT_HIDDEN : "This seller has no phone or email on file."}</p>
         )}
       </div>
 

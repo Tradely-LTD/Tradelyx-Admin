@@ -11,6 +11,8 @@ import { useGetLeadReviewAccessListQuery, useGetLeadReviewMeQuery } from "@/page
 import {
   Access,
   Candidate,
+  canSeeContacts,
+  CONTACTS_SECTION,
   OPT_IN_SECTIONS,
   PRESETS,
   SECTIONS,
@@ -250,6 +252,7 @@ function StaffDrawer({ target, grantable, onClose }: { target: StaffMember | "ne
   // includes them, so they are ticked only when listed by name.
   const optIn = OPT_IN_SECTIONS.filter((s) => grantable.includes(s.key) && draft.role === "admin");
   const ticked = (key: Section) => (draft.access === null ? !OPT_IN_SECTIONS.some((o) => o.key === key) : draft.access.includes(key));
+  const contactsIncluded = draft.access === null || draft.access.includes("staff");
   const toggle = (key: Section) => setDraft({ ...draft, access: toggleSection(draft.access, key) });
   /** Opt-in sections the backend would refuse now: country admins never; switched-off features are unknown sections */
   const dropped = OPT_IN_SECTIONS.filter((s) => draft.access?.includes(s.key) && !optIn.some((o) => o.key === s.key));
@@ -400,6 +403,16 @@ function StaffDrawer({ target, grantable, onClose }: { target: StaffMember | "ne
             </span>
           </label>
         ))}
+        {grantable.includes("contacts") && (
+          <label className={`flex gap-3 rounded-xl px-3 py-2.5 ring-1 ring-inset ${contactsIncluded ? "" : "cursor-pointer"} ${canSeeContacts(draft.access) ? "bg-attention-soft/70 ring-attention/30" : "ring-rule hover:bg-paper"}`}>
+            <input type="checkbox" checked={canSeeContacts(draft.access)} disabled={contactsIncluded} onChange={() => toggle("contacts")} className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-brand-900 disabled:cursor-not-allowed" />
+            <span>
+              <span className="block text-[13.5px] font-semibold text-ink">{CONTACTS_SECTION.label}</span>
+              <span className="block text-[12px] text-ink-soft">{CONTACTS_SECTION.detail}</span>
+              <span className="mt-0.5 block text-[12px] text-ink-faint">{contactsIncluded ? "Always on for full access and for anyone who manages staff." : "Off unless you tick it. Presets never include it."}</span>
+            </span>
+          </label>
+        )}
       </fieldset>
       {!!dropped.length && (
         <p className="mt-3 rounded-lg bg-attention-soft px-3 py-2 text-[12.5px] text-attention-deep">

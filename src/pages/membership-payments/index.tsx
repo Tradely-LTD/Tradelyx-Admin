@@ -6,7 +6,7 @@ import { toast } from "react-toastify";
 import { Btn, Card, EmptyState, PageHeader, Pill, Tabs, formatDate } from "@/common/ui/kit";
 import { useMembershipAccess } from "@/pages/pricing/access";
 import { codeOf, messageOf, money } from "@/pages/pricing/format";
-import { CHECKOUT_STATUS_LABEL, SOURCE_LABEL, countryName } from "@/pages/pricing/labels";
+import { CHECKOUT_STATUS_LABEL, SOURCE_LABEL, countryName, periodLabel } from "@/pages/pricing/labels";
 import { LoadError, LoadingCard, NoAccess, Notice, ReasonDialog } from "@/pages/pricing/ui";
 import { ReceiptLookup } from "@/pages/memberships/receipt-view";
 import {
@@ -109,7 +109,7 @@ function QueueTab({ canEdit, q }: { canEdit: boolean; q: { data?: PaymentQueue; 
                         <span className="text-[12.5px] text-ink-faint">{formatDate(c.createdAt, true)}</span>
                       </p>
                       <p className="mt-0.5 text-[13px] text-ink-soft">
-                        {c.planName} ({c.kind}) · {SOURCE_LABEL[c.provider] ?? c.provider} · <span className="font-mono">{c.reference}</span>
+                        {c.planName}, {periodLabel(c.billingPeriod)} ({c.kind}) · {SOURCE_LABEL[c.provider] ?? c.provider} · <span className="font-mono">{c.reference}</span>
                       </p>
                       <dl className="tnum mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-[13px] sm:grid-cols-3">
                         <div>
@@ -181,7 +181,7 @@ function QueueTab({ canEdit, q }: { canEdit: boolean; q: { data?: PaymentQueue; 
       <ReasonDialog
         open={!!pending}
         title={
-          !pending ? "" : pending.kind === "duplicate_fee" ? "Mark the duplicate joining fee as dealt with?" : pending.action === "activate" ? `Activate ${pending.row.planName} for ${nameOf(pending.row.member)}?` : "Dismiss this payment?"
+          !pending ? "" : pending.kind === "duplicate_fee" ? "Mark the duplicate joining fee as dealt with?" : pending.action === "activate" ? `Activate ${pending.row.planName} (${periodLabel(pending.row.billingPeriod)}) for ${nameOf(pending.row.member)}?` : "Dismiss this payment?"
         }
         confirmLabel={pending?.action === "activate" ? "Activate plan" : pending?.kind === "duplicate_fee" ? "Mark dealt with" : "Dismiss"}
         danger={pending?.action === "activate"}
@@ -266,7 +266,7 @@ function RequestsTab({ canEdit }: { canEdit: boolean }) {
                   <span className="text-[12.5px] text-ink-faint">{formatDate(r.createdAt, true)}</span>
                 </p>
                 <p className="mt-0.5 text-[13px] text-ink-soft">
-                  Wants {r.planName} · {countryName(r.countryCode)}
+                  Wants {r.planName} for {periodLabel(r.billingPeriod)} · {countryName(r.countryCode)}
                   {r.currency ? ` · pays in ${r.currency}` : ""}
                 </p>
                 <p className="mt-0.5 flex flex-wrap items-center gap-3 text-[13px] text-ink-soft">

@@ -1,6 +1,6 @@
 import { baseApi } from "@/store/baseApi";
 import { Methods } from "@/utils/enums";
-import { MEMBERSHIP_AUDIT_TAG, MEMBERSHIP_TAG } from "@/pages/pricing/pricing-api";
+import { type BillingPeriod, MEMBERSHIP_AUDIT_TAG, MEMBERSHIP_TAG } from "@/pages/pricing/pricing-api";
 import type { CheckoutRow, PaymentRow } from "@/pages/memberships/memberships-api";
 
 /**
@@ -21,6 +21,7 @@ export type PaymentRequestRow = {
   planId: string;
   countryCode: string | null;
   currency: string | null;
+  billingPeriod: BillingPeriod;
   message: string | null;
   status: "open" | "done";
   handledBy: string | null;

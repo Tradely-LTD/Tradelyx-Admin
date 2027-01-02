@@ -5,7 +5,7 @@ import { BadgeCheck, Search, Users } from "lucide-react";
 
 import { Card, EmptyState, PageHeader, Pill, formatDate } from "@/common/ui/kit";
 import { useMembershipAccess } from "@/pages/pricing/access";
-import { AUDIENCE_LABEL, countryName } from "@/pages/pricing/labels";
+import { AUDIENCE_LABEL, countryName, periodLabel } from "@/pages/pricing/labels";
 import { LoadError, LoadingCard, NoAccess, inputCls } from "@/pages/pricing/ui";
 import { useSearchMembersQuery } from "./memberships-api";
 import { ReceiptLookup } from "./receipt-view";
@@ -77,7 +77,7 @@ export default function MembershipsPage() {
                                 {p.planName}
                               </Pill>
                               <span className="text-ink-faint">
-                                {AUDIENCE_LABEL[p.audience]} · {p.status === "active" ? "until" : "ends"} {formatDate(p.endsAt)}
+                                {AUDIENCE_LABEL[p.audience]} · {periodLabel(p.period)} · {p.status === "active" ? "until" : "ends"} {formatDate(p.endsAt)}
                               </span>
                             </div>
                           ))}

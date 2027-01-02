@@ -224,7 +224,7 @@ export default function SettingsTab({ catalog, access }: { catalog: Catalog; acc
               )}
             </div>
           </Field>
-          <Field label="Grace after a plan ends (days)" hint="Badge and paid features keep working this long after a plan's year ends, to give time to renew." htmlFor="set-post" error={errors.graceDays}>
+          <Field label="Grace after a plan ends (days)" hint="Badge and paid features keep working this long after a plan ends, to give time to renew." htmlFor="set-post" error={errors.graceDays}>
             <input id="set-post" className={`${inputCls} tnum`} inputMode="numeric" value={d.postExpiryGraceDays} disabled={!lim} onChange={(e) => setD({ ...d, postExpiryGraceDays: e.target.value })} />
           </Field>
         </div>

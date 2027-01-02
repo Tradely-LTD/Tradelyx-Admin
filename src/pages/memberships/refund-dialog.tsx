@@ -5,8 +5,8 @@ import { formatDate } from "@/common/ui/kit";
 import { messageOf, money, parseAmount } from "@/pages/pricing/format";
 import { SOURCE_LABEL } from "@/pages/pricing/labels";
 import { Field, Notice, ReasonDialog, inputCls } from "@/pages/pricing/ui";
-import { type PaymentRow, useRecordRefundMutation } from "./memberships-api";
-import { refundPreview, refundableOf } from "./refunds";
+import { type PaymentRow, type SubscriptionRow, useRecordRefundMutation } from "./memberships-api";
+import { refundPreview, refundableOf, unusedOf } from "./refunds";
 
 /**
  * Record a refund (criterion 46, D12). Staff move the money first, in
@@ -16,7 +16,7 @@ import { refundPreview, refundableOf } from "./refunds";
  * next purchase). VAT is reversed in proportion. A credit note is issued and
  * emailed.
  */
-export default function RefundDialog({ payment, payments, planName, receiptNumber, onClose }: { payment: PaymentRow | null; payments: PaymentRow[]; planName: string | null; receiptNumber: string | null; onClose: () => void }) {
+export default function RefundDialog({ payment, payments, sub, planName, receiptNumber, onClose }: { payment: PaymentRow | null; payments: PaymentRow[]; sub: SubscriptionRow | null; planName: string | null; receiptNumber: string | null; onClose: () => void }) {
   const [mode, setMode] = useState<"full" | "partial">("full");
   const [planAmount, setPlanAmount] = useState("");
   const [includeJoiningFee, setIncludeJoiningFee] = useState(false);
@@ -36,6 +36,7 @@ export default function RefundDialog({ payment, payments, planName, receiptNumbe
 
   const c = payment.currency;
   const left = refundableOf(payment, payments);
+  const unused = unusedOf(payment, payments, sub);
   const asked = mode === "partial" ? parseAmount(planAmount) : null;
   const preview = refundPreview(payment, payments, { mode, planAmount: asked, includeJoiningFee });
   const amountBad = mode === "partial" && planAmount.trim() !== "" && asked === null;
@@ -100,6 +101,14 @@ export default function RefundDialog({ payment, payments, planName, receiptNumbe
         {mode === "partial" && (
           <Field label={`Plan amount to refund (${c}, before VAT)`} htmlFor="refund-amount" error={amountBad ? "An amount, up to 2 decimals" : tooLarge ? `At most ${money(left.plan, c)}` : null} className="max-w-xs">
             <input id="refund-amount" className={`${inputCls} tnum`} inputMode="decimal" value={planAmount} onChange={(e) => setPlanAmount(e.target.value)} placeholder="0" />
+            {unused && (
+              <p className="tnum mt-1 text-[12px] text-ink-soft">
+                Unused time: {money(unused.amount, c)} ({unused.daysLeft} of {unused.days} days left).{" "}
+                <button type="button" onClick={() => setPlanAmount(String(unused.amount))} className="cursor-pointer font-semibold text-brand-900 hover:underline">
+                  Use this
+                </button>
+              </p>
+            )}
           </Field>
         )}
 

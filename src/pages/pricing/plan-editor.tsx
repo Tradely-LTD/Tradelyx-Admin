@@ -6,8 +6,8 @@ import { Btn, Card, Drawer, EmptyState, Pill, formatNumber } from "@/common/ui/k
 import type { MembershipAccess } from "./access";
 import { codeOf, failureOf, messageOf, money, parseAmount } from "./format";
 import { ALWAYS_ON_LIMIT, AUDIENCE_LABEL, LIMIT_KEYS, LIMIT_LABELS, type LimitKey } from "./labels";
-import { type Audience, type Catalog, type FeatureRow, type PlanRow, useCreatePlanMutation, useDeletePlanMutation, useLazyGetPlanHoldersQuery, useSetPlanFeaturesMutation, useSetPlanLimitsMutation, useSetPlanPricesMutation, useUpdatePlanMutation } from "./pricing-api";
-import { holderCount, holdersOf, limitOf, planIncludes, priceOf, sortPlans } from "./catalog";
+import { type Audience, type Catalog, type FeatureRow, type PlanRow, type PricePeriod, useCreatePlanMutation, useDeletePlanMutation, useLazyGetPlanHoldersQuery, useSetPlanFeaturesMutation, useSetPlanLimitsMutation, useSetPlanPricesMutation, useUpdatePlanMutation } from "./pricing-api";
+import { holderCount, holdersOf, limitOf, planIncludes, priceOf, sortPlans, yearNotCheaper } from "./catalog";
 import { Field, Notice, ReasonDialog, Switch, inputCls, textareaCls } from "./ui";
 
 /**
@@ -30,7 +30,7 @@ export default function PlansTab({ catalog, access }: { catalog: Catalog; access
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-[13px] text-ink-soft">
-          Yearly plans only in Phase 1. A new price applies to new checkouts within a minute; members who already paid keep their price until their year ends.
+          Plans are sold for 1 year, and for 3 months once a 3-month price is set. A new price applies to new checkouts within a minute; members who already paid keep their price until their plan ends.
         </p>
         {access.finance && (
           <Btn icon={<Plus size={15} />} onClick={() => setCreating(true)}>
@@ -54,8 +54,8 @@ export default function PlansTab({ catalog, access }: { catalog: Catalog; access
                     <thead>
                       <tr className="border-b border-rule bg-paper text-[11.5px] font-semibold uppercase tracking-[0.06em] text-ink-faint">
                         <th className="px-5 py-3">Plan</th>
-                        <th className="px-3 py-3">NGN / year</th>
-                        <th className="px-3 py-3">USD / year</th>
+                        <th className="px-3 py-3">NGN</th>
+                        <th className="px-3 py-3">USD</th>
                         <th className="px-3 py-3">Features</th>
                         <th className="px-3 py-3">Limits</th>
                         <th className="px-3 py-3">Holders</th>
@@ -81,8 +81,6 @@ export default function PlansTab({ catalog, access }: { catalog: Catalog; access
 }
 
 function PlanRowView({ plan, catalog, onOpen }: { plan: PlanRow; catalog: Catalog; onOpen: () => void }) {
-  const ngn = priceOf(catalog, plan.id, "NGN");
-  const usd = priceOf(catalog, plan.id, "USD");
   const included = catalog.features.filter((f) => planIncludes(catalog, f, plan));
   const live = included.filter((f) => f.status === "live").length;
   const h = holdersOf(catalog, plan.id);
@@ -99,8 +97,21 @@ function PlanRowView({ plan, catalog, onOpen }: { plan: PlanRow; catalog: Catalo
           {plan.key} · rank {plan.rank} · order {plan.sortOrder}
         </p>
       </td>
-      <td className="tnum px-3 py-3 font-semibold text-ink">{plan.isFree ? "Free" : ngn === null ? <span className="text-danger-deep">Not set</span> : `${prefix}${money(ngn, "NGN")}`}</td>
-      <td className="tnum px-3 py-3 font-semibold text-ink">{plan.isFree ? "Free" : usd === null ? <span className="text-danger-deep">Not set</span> : `${prefix}${money(usd, "USD")}`}</td>
+      {(["NGN", "USD"] as const).map((currency) => {
+        const year = priceOf(catalog, plan.id, currency);
+        const quarter = priceOf(catalog, plan.id, currency, "quarter");
+        return (
+          <td key={currency} className="tnum whitespace-nowrap px-3 py-3 font-semibold text-ink">
+            {plan.isFree ? "Free" : year === null ? <span className="text-danger-deep">Not set</span> : `${prefix}${money(year, currency)} / year`}
+            {!plan.isFree && quarter !== null && (
+              <span className="block text-[12.5px] font-normal text-ink-soft">
+                {prefix}
+                {money(quarter, currency)} / 3 months
+              </span>
+            )}
+          </td>
+        );
+      })}
       <td className="tnum px-3 py-3 text-ink-soft">
         {included.length} <span className="text-ink-faint">({live} live)</span>
       </td>
@@ -172,8 +183,8 @@ function SectionTitle({ title, hint }: { title: string; hint?: string }) {
   );
 }
 
-type Details = { name: string; description: string; rank: string; pricePrefix: string; visible: boolean; sortOrder: string };
-const detailsOf = (p: PlanRow): Details => ({ name: p.name, description: p.description ?? "", rank: String(p.rank), pricePrefix: p.pricePrefix ?? "", visible: p.visible, sortOrder: String(p.sortOrder) });
+type Details = { name: string; description: string; rank: string; pricePrefix: string; visible: boolean; quarterOnRequest: boolean; sortOrder: string };
+const detailsOf = (p: PlanRow): Details => ({ name: p.name, description: p.description ?? "", rank: String(p.rank), pricePrefix: p.pricePrefix ?? "", visible: p.visible, quarterOnRequest: !!p.quarterOnRequest, sortOrder: String(p.sortOrder) });
 
 function DetailsSection({ plan, canEdit }: { plan: PlanRow; canEdit: boolean }) {
   const [d, setD] = useState<Details>(() => detailsOf(plan));
@@ -192,6 +203,7 @@ function DetailsSection({ plan, canEdit }: { plan: PlanRow; canEdit: boolean }) 
     if (rank !== plan.rank) out.rank = rank;
     if ((d.pricePrefix.trim() || null) !== (plan.pricePrefix ?? null)) out.pricePrefix = d.pricePrefix.trim() || null;
     if (d.visible !== plan.visible) out.visible = d.visible;
+    if (d.quarterOnRequest !== !!plan.quarterOnRequest) out.quarterOnRequest = d.quarterOnRequest;
     if (sort !== plan.sortOrder) out.sortOrder = sort;
     return out;
   }, [d, plan, rank, sort]);
@@ -226,9 +238,20 @@ function DetailsSection({ plan, canEdit }: { plan: PlanRow; canEdit: boolean }) 
                 {d.visible ? <Eye size={14} /> : <EyeOff size={14} />} Shown on the pricing page
               </span>
             }
-            hint="A hidden plan can't be bought or renewed. Members who hold it keep it until their year ends."
+            hint="A hidden plan can't be bought or renewed. Members who hold it keep it until it ends."
           />
         </div>
+        {!plan.isFree && (
+          <div className="sm:col-span-2">
+            <Switch
+              checked={d.quarterOnRequest}
+              disabled={!canEdit}
+              onChange={(v) => setD({ ...d, quarterOnRequest: v })}
+              label="3 months on request only"
+              hint="Members see “contact us” instead of the 3-month price and can't pay for it online. You can still grant 3 months after a bank transfer."
+            />
+          </div>
+        )}
       </div>
       {canEdit && (
         <div className="mt-4 flex justify-end gap-2">
@@ -262,7 +285,7 @@ function DetailsSection({ plan, canEdit }: { plan: PlanRow; canEdit: boolean }) 
         <ul className="list-disc space-y-0.5 pl-5">
           {changed.map((k) => (
             <li key={k}>
-              {k === "visible" ? (patch.visible ? "Show it on the pricing page" : "Hide it from the pricing page (holders keep it until their year ends)") : `${k}: ${String(patch[k] ?? "(empty)")}`}
+              {k === "visible" ? (patch.visible ? "Show it on the pricing page" : "Hide it from the pricing page (holders keep it until it ends)") : k === "quarterOnRequest" ? (patch.quarterOnRequest ? "3 months on request only: hide its price and stop online sales" : "Show and sell the 3-month price online") : `${k}: ${String(patch[k] ?? "(empty)")}`}
             </li>
           ))}
         </ul>
@@ -271,10 +294,12 @@ function DetailsSection({ plan, canEdit }: { plan: PlanRow; canEdit: boolean }) 
   );
 }
 
-type PriceKey = "NGN-year" | "USD-year" | "NGN-month" | "USD-month";
-const PRICE_SLOTS: { key: PriceKey; currency: "NGN" | "USD"; period: "year" | "month"; label: string }[] = [
+type PriceKey = `${"NGN" | "USD"}-${PricePeriod}`;
+const PRICE_SLOTS: { key: PriceKey; currency: "NGN" | "USD"; period: PricePeriod; label: string }[] = [
   { key: "NGN-year", currency: "NGN", period: "year", label: "NGN a year (₦)" },
   { key: "USD-year", currency: "USD", period: "year", label: "USD a year (US$)" },
+  { key: "NGN-quarter", currency: "NGN", period: "quarter", label: "NGN for 3 months (₦)" },
+  { key: "USD-quarter", currency: "USD", period: "quarter", label: "USD for 3 months (US$)" },
   { key: "NGN-month", currency: "NGN", period: "month", label: "NGN a month (₦)" },
   { key: "USD-month", currency: "USD", period: "month", label: "USD a month (US$)" },
 ];
@@ -294,9 +319,13 @@ function PricesSection({ plan, catalog, canEdit }: { plan: PlanRow; catalog: Cat
   useEffect(() => setDraft(initial()), [current]);
 
   const parsed = PRICE_SLOTS.map((s) => ({ ...s, raw: draft[s.key], value: draft[s.key].trim() === "" ? null : parseAmount(draft[s.key]) }));
-  const invalid = parsed.some((p) => p.raw.trim() !== "" && p.value === null);
-  // A cleared box is not a change: prices can't be removed, only changed
-  const changes = parsed.filter((p) => p.value !== null && p.value !== current[p.key]);
+  const problemOf = (p: (typeof parsed)[number]) =>
+    p.raw.trim() === "" ? null : p.value === null ? "A number, up to 2 decimals" : p.period === "quarter" && p.value === 0 ? "More than 0, or leave it empty to stop selling 3 months" : null;
+  const invalid = parsed.some((p) => problemOf(p) !== null);
+  // Clearing a 3-month price takes it off sale. Clearing any other box is not a change: those prices can only be changed
+  const changes = parsed.filter((p) => p.value !== current[p.key] && (p.value !== null || p.period === "quarter"));
+  const valueOf = (key: PriceKey) => parsed.find((p) => p.key === key)?.value ?? null;
+  const noSaving = (["NGN", "USD"] as const).filter((c) => yearNotCheaper(valueOf(`${c}-year`) ?? current[`${c}-year`], valueOf(`${c}-quarter`)));
 
   return (
     <section>
@@ -313,7 +342,8 @@ function PricesSection({ plan, catalog, canEdit }: { plan: PlanRow; catalog: Cat
                 </span>
               }
               htmlFor={`price-${p.key}`}
-              error={p.raw.trim() !== "" && p.value === null ? "A number, up to 2 decimals" : null}
+              error={problemOf(p)}
+              hint={p.period === "quarter" ? "Empty = not sold for 3 months" : undefined}
             >
               <input
                 id={`price-${p.key}`}
@@ -329,6 +359,11 @@ function PricesSection({ plan, catalog, canEdit }: { plan: PlanRow; catalog: Cat
           );
         })}
       </div>
+      {noSaving.length > 0 && (
+        <div className="mt-3">
+          <Notice>Four 3-month payments in {noSaving.join(" and ")} cost the same as a year or less, so nobody saves by paying yearly. You can still save.</Notice>
+        </div>
+      )}
       {canEdit && (
         <div className="mt-4 flex justify-end">
           <Btn size="sm" disabled={invalid || !changes.length} onClick={() => { setError(null); setConfirming(true); }}>
@@ -345,7 +380,7 @@ function PricesSection({ plan, catalog, canEdit }: { plan: PlanRow; catalog: Cat
         onCancel={() => setConfirming(false)}
         onConfirm={async (reason) => {
           try {
-            await save({ id: plan.id, prices: changes.map((c) => ({ currency: c.currency, period: c.period, amount: c.value as number })), reason }).unwrap();
+            await save({ id: plan.id, prices: changes.map((c) => ({ currency: c.currency, period: c.period, amount: c.value })), reason }).unwrap();
             toast.success(`Prices of ${plan.name} saved. New checkouts use them within a minute.`);
             setConfirming(false);
           } catch (err) {
@@ -356,11 +391,11 @@ function PricesSection({ plan, catalog, canEdit }: { plan: PlanRow; catalog: Cat
         <ul className="space-y-1">
           {changes.map((c) => (
             <li key={c.key} className="tnum">
-              {c.label}: <span className="line-through">{current[c.key] === null ? "not set" : money(current[c.key], c.currency)}</span> → <strong className="text-ink">{money(c.value, c.currency)}</strong>
+              {c.label}: <span className="line-through">{current[c.key] === null ? "not set" : money(current[c.key], c.currency)}</span> → <strong className="text-ink">{c.value === null ? "not sold" : money(c.value, c.currency)}</strong>
             </li>
           ))}
         </ul>
-        <p className="mt-2">Members who already paid keep their price until their year ends.</p>
+        <p className="mt-2">Members who already paid keep their price until their plan ends.</p>
       </ReasonDialog>
     </section>
   );

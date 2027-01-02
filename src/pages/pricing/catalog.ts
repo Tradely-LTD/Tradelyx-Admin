@@ -1,17 +1,20 @@
 import type { Currency } from "./format";
 import type { LimitKey } from "./labels";
-import type { Audience, Catalog, FeatureRow, Holders, PlanRow } from "./pricing-api";
+import type { Audience, Catalog, FeatureRow, Holders, PlanRow, PricePeriod } from "./pricing-api";
 
 /**
  * Views derived from the raw catalogue rows. Pure functions (no store), so
  * they can be checked on their own.
  */
 
-/** Year/month price of a plan in a currency, or null when none is set */
-export const priceOf = (c: Catalog, planId: string, currency: Currency, period: "year" | "month" = "year") => {
+/** Price of a plan for a length in a currency, or null when none is set */
+export const priceOf = (c: Catalog, planId: string, currency: Currency, period: PricePeriod = "year") => {
   const row = c.prices.find((p) => p.planId === planId && p.currency === currency && p.period === period);
   return row ? Number(row.amount) : null;
 };
+
+/** True when four 3-month plans cost no more than a year, so nobody has a reason to pay yearly */
+export const yearNotCheaper = (year: number | null, quarter: number | null) => year !== null && quarter !== null && Math.round(quarter * 400) <= Math.round(year * 100);
 
 /** undefined = no row for this plan (treated as not set) */
 export const limitOf = (c: Catalog, planId: string | undefined, key: LimitKey): number | null | undefined => {

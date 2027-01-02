@@ -16,6 +16,9 @@ export const LIMIT_LABELS: Record<LimitKey, { name: string; unit: string; side: 
 
 export const limitName = (key: string) => LIMIT_LABELS[key as LimitKey]?.name ?? key;
 
+/** Plan lengths as members read them; a missing length is a plan from before 3-month plans */
+export const periodLabel = (p: string | null | undefined) => (p === "quarter" ? "3 months" : p === "month" ? "1 month" : "1 year");
+
 export const AUDIENCE_LABEL: Record<string, string> = { seller: "Seller", buyer: "Buyer" };
 
 export const GRANT_REASONS = [

@@ -2,7 +2,7 @@ import { baseApi } from "@/store/baseApi";
 import { Methods } from "@/utils/enums";
 import type { Currency } from "@/pages/pricing/format";
 import type { GrantReason } from "@/pages/pricing/labels";
-import { MEMBERSHIP_AUDIT_TAG, MEMBERSHIP_TAG } from "@/pages/pricing/pricing-api";
+import { type BillingPeriod, MEMBERSHIP_AUDIT_TAG, MEMBERSHIP_TAG } from "@/pages/pricing/pricing-api";
 
 /**
  * Members' plans for finance staff (/membership/admin, all routes `fin`).
@@ -10,7 +10,7 @@ import { MEMBERSHIP_AUDIT_TAG, MEMBERSHIP_TAG } from "@/pages/pricing/pricing-ap
  * returns raw rows, so money columns arrive as decimal strings.
  */
 
-export type MemberPlanSummary = { audience: "seller" | "buyer"; status: "active" | "scheduled"; planKey: string; planName: string; endsAt: string };
+export type MemberPlanSummary = { audience: "seller" | "buyer"; status: "active" | "scheduled"; planKey: string; planName: string; period: BillingPeriod; endsAt: string };
 
 export type MemberSearchRow = {
   id: string;
@@ -41,6 +41,7 @@ export type SubscriptionRow = {
   status: "scheduled" | "active" | "ended";
   source: "paystack" | "yellowcard" | "manual";
   grantReason: GrantReason | null;
+  billingPeriod: BillingPeriod;
   startsAt: string;
   endsAt: string;
   endedAt: string | null;
@@ -67,6 +68,8 @@ export type PaymentRow = {
   checkoutId: string | null;
   subscriptionId: string | null;
   refundOfPaymentId: string | null;
+  /** Length of the plan it paid for; null when it bought no plan. Only on member detail */
+  billingPeriod?: BillingPeriod | null;
   currency: Currency;
   planAmount: string;
   creditAmount: string;
@@ -89,6 +92,7 @@ export type CheckoutRow = {
   planId: string;
   audience: "seller" | "buyer";
   kind: "new" | "renewal" | "upgrade";
+  billingPeriod: BillingPeriod;
   countryCode: string;
   currency: Currency;
   planAmount: string;
@@ -125,10 +129,11 @@ export type MemberDetail = {
 export type Line = { code: string; label: string; amount: number };
 export type Vat = { rate: number; percent: number; amount: number } | null;
 
-export type GrantQuote = { planId: string; planKey: string; planName: string; currency: Currency; lines: Line[]; vat: Vat; total: number };
+export type GrantQuote = { planId: string; planKey: string; planName: string; period: BillingPeriod; currency: Currency; lines: Line[]; vat: Vat; total: number };
 
 export type GrantInput = {
   planId: string;
+  period: BillingPeriod;
   grantReason: GrantReason;
   reference?: string;
   amountReceived?: number;
@@ -186,8 +191,8 @@ export const membershipsApi = baseApi.injectEndpoints({
       transformResponse: (r: { data: MemberDetail }) => r.data,
       providesTags: (_r, _e, id) => [memberTag(id)],
     }),
-    getGrantQuote: builder.query<GrantQuote, { userId: string; planId: string; currency?: Currency }>({
-      query: ({ userId, planId, currency }) => ({ url: `${BASE}/members/${encodeURIComponent(userId)}/quote`, params: { planId, ...(currency ? { currency } : {}) } }),
+    getGrantQuote: builder.query<GrantQuote, { userId: string; planId: string; period: BillingPeriod; currency?: Currency }>({
+      query: ({ userId, planId, period, currency }) => ({ url: `${BASE}/members/${encodeURIComponent(userId)}/quote`, params: { planId, period, ...(currency ? { currency } : {}) } }),
       transformResponse: (r: { data: GrantQuote }) => r.data,
       keepUnusedDataFor: 0,
     }),

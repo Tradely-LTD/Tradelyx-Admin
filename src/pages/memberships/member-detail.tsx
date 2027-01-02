@@ -6,7 +6,7 @@ import { Btn, Card, EmptyState, PageHeader, Pill, formatDate, formatNumber } fro
 import { useMembershipAccess } from "@/pages/pricing/access";
 import AuditLog from "@/pages/pricing/audit";
 import { money } from "@/pages/pricing/format";
-import { AUDIENCE_LABEL, CHECKOUT_STATUS_LABEL, END_REASON_LABEL, GRANT_REASONS, LIMIT_LABELS, SOURCE_LABEL, SUB_STATUS_TONE, countryName, limitName } from "@/pages/pricing/labels";
+import { AUDIENCE_LABEL, CHECKOUT_STATUS_LABEL, END_REASON_LABEL, GRANT_REASONS, LIMIT_LABELS, SOURCE_LABEL, SUB_STATUS_TONE, countryName, limitName, periodLabel } from "@/pages/pricing/labels";
 import { useGetMembershipCatalogQuery } from "@/pages/pricing/pricing-api";
 import { LoadError, LoadingCard, NoAccess } from "@/pages/pricing/ui";
 import CancelDialog from "./cancel-dialog";
@@ -59,7 +59,11 @@ function Detail({ detail, canEdit }: { detail: MemberDetail; canEdit: boolean })
   const current = detail.subscriptions.filter((s) => s.status !== "ended");
   const history = detail.subscriptions.filter((s) => s.status === "ended");
   const receiptFor = (paymentId: string) => detail.receipts.find((r) => r.paymentId === paymentId)?.number ?? null;
-  const planNameFor = (p: PaymentRow) => detail.subscriptions.find((s) => s.id === p.subscriptionId)?.planName ?? null;
+  const subFor = (p: PaymentRow) => detail.subscriptions.find((s) => s.id === p.subscriptionId) ?? null;
+  const planNameFor = (p: PaymentRow) => {
+    const s = subFor(p);
+    return s ? `${s.planName} (${periodLabel(s.billingPeriod)})` : null;
+  };
   const feeDue = joiningFeeDue(account);
 
   return (
@@ -103,7 +107,7 @@ function Detail({ detail, canEdit }: { detail: MemberDetail; canEdit: boolean })
                         <Pill tone={SUB_STATUS_TONE[s.status]} dot>
                           {s.status === "active" ? "Active" : "Starts later"}
                         </Pill>
-                        <span className="text-[12px] font-normal text-ink-faint">{AUDIENCE_LABEL[s.audience]} · year {s.termNumber}</span>
+                        <span className="text-[12px] font-normal text-ink-faint">{AUDIENCE_LABEL[s.audience]} · {periodLabel(s.billingPeriod)} · term {s.termNumber}</span>
                       </p>
                       <p className="tnum mt-0.5 text-[13px] text-ink-soft">
                         {formatDate(s.startsAt)} – {formatDate(s.endsAt)} · {SOURCE_LABEL[s.source] ?? s.source}
@@ -134,7 +138,7 @@ function Detail({ detail, canEdit }: { detail: MemberDetail; canEdit: boolean })
                 {history.map((s) => (
                   <li key={s.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
                     <span className="font-semibold text-ink">
-                      {s.planName} <span className="font-normal text-ink-faint">· {AUDIENCE_LABEL[s.audience]}</span>
+                      {s.planName} <span className="font-normal text-ink-faint">· {AUDIENCE_LABEL[s.audience]} · {periodLabel(s.billingPeriod)}</span>
                     </span>
                     <span className="tnum text-ink-soft">
                       {formatDate(s.startsAt)} – {formatDate(s.endedAt ?? s.endsAt)} · {s.endReason ? END_REASON_LABEL[s.endReason] : "Ended"} · {SOURCE_LABEL[s.source] ?? s.source}
@@ -215,7 +219,7 @@ function Detail({ detail, canEdit }: { detail: MemberDetail; canEdit: boolean })
                     <tr key={p.id} className="align-top">
                       <td className="tnum px-5 py-3 text-ink-soft">{formatDate(p.createdAt, true)}</td>
                       <td className="px-3 py-3">
-                        <p className="font-semibold text-ink">{refund ? "Refund" : planNameFor(p) ?? "Payment"}</p>
+                        <p className="font-semibold text-ink">{refund ? `Refund${planNameFor(p) ? `: ${planNameFor(p)}` : ""}` : planNameFor(p) ?? "Payment"}</p>
                         <p className="tnum text-[12px] text-ink-soft">
                           {[
                             Number(p.planAmount) ? `Plan ${money(p.planAmount, p.currency)}` : null,
@@ -283,7 +287,7 @@ function Detail({ detail, canEdit }: { detail: MemberDetail; canEdit: boolean })
                     <tr key={c.id}>
                       <td className="tnum px-5 py-2.5 text-ink-soft">{formatDate(c.createdAt, true)}</td>
                       <td className="px-3 py-2.5 font-mono text-[12px] text-ink-soft">{c.reference}</td>
-                      <td className="px-3 py-2.5 capitalize text-ink-soft">{c.kind}</td>
+                      <td className="px-3 py-2.5 text-ink-soft"><span className="capitalize">{c.kind}</span> · {periodLabel(c.billingPeriod)}</td>
                       <td className="px-3 py-2.5 text-ink-soft">{SOURCE_LABEL[c.provider] ?? c.provider}{c.payCurrency !== c.currency ? ` (${c.payCurrency})` : ""}</td>
                       <td className="tnum px-3 py-2.5 text-right text-ink">{money(c.total, c.currency)}</td>
                       <td className="px-3 py-2.5">
@@ -308,6 +312,7 @@ function Detail({ detail, canEdit }: { detail: MemberDetail; canEdit: boolean })
       <RefundDialog
         payment={refunding}
         payments={detail.payments}
+        sub={refunding ? subFor(refunding) : null}
         planName={refunding ? planNameFor(refunding) : null}
         receiptNumber={refunding ? receiptFor(refunding.id) : null}
         onClose={() => setRefunding(null)}

@@ -126,7 +126,7 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
   );
 }
 
-/** A panel from the right edge. Esc and the backdrop close it. */
+/** A panel from the right edge. Esc and the backdrop close it; focus moves into it and back to where it was on close. */
 export function Drawer({ open, onClose, title, subtitle, children, footer, width = "max-w-[520px]" }: {
   open: boolean;
   onClose: () => void;
@@ -136,6 +136,16 @@ export function Drawer({ open, onClose, title, subtitle, children, footer, width
   footer?: ReactNode;
   width?: string;
 }) {
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    // Unless a field inside asked for focus
+    if (!panel.current?.contains(before)) panel.current?.focus({ preventScroll: true });
+    return () => {
+      if (before?.isConnected) before.focus({ preventScroll: true });
+    };
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -149,7 +159,7 @@ export function Drawer({ open, onClose, title, subtitle, children, footer, width
   return createPortal(
     <div className="fixed inset-0 z-50 flex justify-end font-sans" role="dialog" aria-modal="true">
       <div className="absolute inset-0 animate-fade bg-ink/40" onClick={onClose} />
-      <aside className={`relative flex h-full w-full ${width} animate-slide-in flex-col bg-white shadow-lift`}>
+      <aside ref={panel} tabIndex={-1} className={`relative flex h-full w-full ${width} animate-slide-in flex-col bg-white shadow-lift outline-none`}>
         <header className="flex items-start justify-between gap-4 border-b border-rule px-6 py-5">
           <div className="min-w-0">
             <div className="text-lg font-bold tracking-[-0.01em] text-ink">{title}</div>

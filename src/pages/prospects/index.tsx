@@ -1,29 +1,31 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useDebounce } from "react-use";
 import Pagination from "rc-pagination";
 import { Check, Flame, Instagram, Mail, MessageCircle, Plus, Search, Target, UserCheck } from "lucide-react";
 import { toast } from "react-toastify";
 
-import { Btn, Card, Drawer, EmptyState, PageHeader, Pill, Skeleton, formatDate, formatNumber } from "@/common/ui/kit";
+import { Btn, Card, EmptyState, PageHeader, Pill, Skeleton, Tabs, formatDate, formatNumber } from "@/common/ui/kit";
 import TableDropdown from "@/common/dropdown";
-import { useUserSlice } from "@/pages/auth/authSlice";
+import AddProspects from "./add-prospects";
+import { BUSINESS_TYPES, COUNTRIES, NOT_SET, countryName, errorText } from "./options";
 import ProspectDrawer from "./prospect-drawer";
 import {
   Channel,
-  ImportRow,
-  ProspectSource,
+  Prospect,
   ProspectStatus,
-  MANUAL_SOURCES,
   SOURCES,
   sourceLabel,
   useAssignProspectsMutation,
   useGetAssigneesQuery,
   useGetProspectStatsQuery,
   useGetProspectsQuery,
-  useImportProspectsMutation,
+  useGetProspectCitiesQuery,
   useSyncExpleeMutation,
   useUpdateProspectMutation,
 } from "./prospects-api";
+import UnmatchedReplies from "./unmatched-replies";
+import { useProspectAccess } from "./use-prospect-access";
 
 /**
  * Prospects: businesses to bring onto TradelyX, worked one at a time.
@@ -33,6 +35,10 @@ import {
  * message: Instagram copies it and opens their DM; WhatsApp opens the chat
  * with it filled in. Opening either marks the prospect contacted. A
  * prospect turns "Signed up" by itself when their phone or email registers.
+ *
+ * Country comes first, then city: staff work one market at a time. Email
+ * replies mark a prospect "New reply"; those that fit no prospect wait under
+ * Unmatched replies (staff only, ?view=unmatched).
  */
 
 const STATUS: Record<ProspectStatus, { label: string; tone: "gray" | "blue" | "orange" | "green" | "red" }> = {
@@ -55,23 +61,50 @@ const FILTERS: [ProspectStatus | "", string][] = [
   ["not_interested", "Not interested"],
 ];
 
+const SELECT = "h-10 cursor-pointer rounded-lg border-0 bg-white pl-3 pr-8 text-[13px] ring-1 ring-inset ring-rule disabled:cursor-not-allowed disabled:text-ink-faint";
+
 export default function ProspectsPage() {
-  const { loginResponse } = useUserSlice();
-  const role = loginResponse?.user.roles;
-  const isStaff = role === "admin" || role === "country_admin";
+  const { isStaff, canEdit, features, loading: accessLoading } = useProspectAccess();
+  const [params, setParams] = useSearchParams();
+  const wantsUnmatched = isStaff && params.get("view") === "unmatched";
+  // An older backend has no Unmatched replies: the address falls back to the list
+  const view = !wantsUnmatched ? "list" : features?.replies ? "unmatched" : accessLoading ? "loading" : "list";
 
   const [status, setStatus] = useState<ProspectStatus | "">("");
   const [assignee, setAssignee] = useState("");
   const [source, setSource] = useState("");
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
+  const [country, setCountry] = useState("");
+  const [city, setCity] = useState("");
+  const [businessType, setBusinessType] = useState("");
+  const [newReplies, setNewReplies] = useState(false);
+  const [sort, setSort] = useState("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<{ id: string; channel?: Channel } | null>(null);
   useDebounce(() => { setDebounced(search.trim()); setPage(1); }, 350, [search]);
 
-  const { data, isLoading, isFetching } = useGetProspectsQuery({ page, limit: 25, status: status || undefined, source: source || undefined, search: debounced || undefined, assignee: assignee || undefined });
+  const { data, isLoading, isFetching, isError, error, refetch } = useGetProspectsQuery(
+    {
+      page,
+      limit: 25,
+      status: status || undefined,
+      source: source || undefined,
+      search: debounced || undefined,
+      assignee: assignee || undefined,
+      ...(features && {
+        country: country || undefined,
+        city: city || undefined,
+        businessType: businessType || undefined,
+        newReplies: newReplies || undefined,
+        sort: sort || undefined,
+      }),
+    },
+    { skip: view !== "list" }
+  );
+  const cities = useGetProspectCitiesQuery(country || undefined, { skip: !features?.city || view !== "list" });
   const { data: stats } = useGetProspectStatsQuery();
   const { data: assignees } = useGetAssigneesQuery(undefined, { skip: !isStaff });
   const [update] = useUpdateProspectMutation();
@@ -81,6 +114,14 @@ export default function ProspectsPage() {
   const total = data?.pagination.total ?? 0;
   const count = (s: ProspectStatus) => stats?.byStatus[s] ?? 0;
   const allTotal = Object.values(stats?.byStatus ?? {}).reduce((a, b) => a + (b ?? 0), 0);
+
+  // A filter change starts again from page 1, and drops ticks on rows that may no longer show
+  const filter = (set: () => void) => {
+    set();
+    setPage(1);
+    setSelected(new Set());
+  };
+  const cityNames = cities.currentData?.map((c) => c.city) ?? [];
 
   const assignSelected = async (to: string) => {
     await assign({ ids: [...selected], assignedTo: to || null }).unwrap().catch(() => toast.error("Could not assign", { position: "top-right" }));
@@ -93,7 +134,7 @@ export default function ProspectsPage() {
       await update({ id, status: next }).unwrap();
       toast.success(`Marked as ${STATUS[next].label.toLowerCase()}`, { position: "top-right" });
     } catch (err) {
-      toast.error((err as { data?: { error?: string } })?.data?.error || "The status wasn't saved. Try again.", { position: "top-right" });
+      toast.error(errorText(err, "The status wasn't saved. Try again."), { position: "top-right" });
     }
   };
 
@@ -105,21 +146,8 @@ export default function ProspectsPage() {
       return next;
     });
 
-  return (
+  const list = () => (
     <>
-      <PageHeader
-        title="Prospects"
-        description="Businesses to bring onto TradelyX. Each is contacted one at a time with a prepared message, never in bulk: mass messages get Instagram and WhatsApp accounts blocked."
-        actions={
-          isStaff && (
-            <div className="flex flex-wrap gap-2">
-              <CheckExplee />
-              <Btn icon={<Plus size={16} />} onClick={() => setAdding(true)}>Add prospects</Btn>
-            </div>
-          )
-        }
-      />
-
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
           { label: "To contact", value: count("new"), icon: Target, attention: true },
@@ -153,6 +181,49 @@ export default function ProspectsPage() {
         </Card>
       )}
 
+      {features?.countryAndType && (
+        <div className="mb-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center" role="group" aria-label="Filter by market">
+          <select value={country} onChange={(e) => filter(() => { setCountry(e.target.value); setCity(""); })} aria-label="Country" className={`${SELECT} min-w-0 sm:max-w-[220px]`}>
+            <option value="">All countries</option>
+            <option value={NOT_SET}>Country not set</option>
+            {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+          </select>
+          {features.city && (
+            <select value={city} onChange={(e) => filter(() => setCity(e.target.value))} disabled={!cities.currentData} aria-label="City" className={`${SELECT} min-w-0 sm:max-w-[200px]`}>
+              <option value="">{cities.currentData ? "All cities" : cities.isError && !cities.isFetching ? "Cities didn't load" : "Loading cities…"}</option>
+              <option value={NOT_SET}>City not set</option>
+              {/* Keeps showing the chosen city if its last prospect has just been changed */}
+              {city && city !== NOT_SET && !cityNames.includes(city) && <option value={city}>{city}</option>}
+              {cities.currentData?.map((c) => <option key={c.city} value={c.city}>{c.city} ({c.count})</option>)}
+            </select>
+          )}
+          {cities.isError && !cities.isFetching && (
+            <button type="button" onClick={() => cities.refetch()} className="cursor-pointer text-left text-[12.5px] font-semibold text-danger-deep underline underline-offset-2">Load cities again</button>
+          )}
+          <select value={businessType} onChange={(e) => filter(() => setBusinessType(e.target.value))} aria-label="Business type" className={`${SELECT} min-w-0`}>
+            <option value="">All business types</option>
+            <option value={NOT_SET}>Type not set</option>
+            {Object.entries(BUSINESS_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          <select value={sort} onChange={(e) => filter(() => setSort(e.target.value))} aria-label="Sort by" className={`${SELECT} min-w-0`}>
+            <option value="">By status, then newest</option>
+            <option value="country">Sort by country, then city</option>
+            <option value="business_type">Sort by business type</option>
+          </select>
+          {features.replies && (
+            <button
+              type="button"
+              onClick={() => filter(() => setNewReplies((v) => !v))}
+              aria-pressed={newReplies}
+              className={`inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-[13px] font-semibold transition-colors ${newReplies ? "bg-brand-950 text-white" : "bg-white text-ink-soft ring-1 ring-inset ring-rule hover:text-ink"}`}
+            >
+              New replies
+              {!!stats?.newReplies && <span className="tnum rounded-full bg-attention px-1.5 text-[11px] font-bold text-white">{stats.newReplies}</span>}
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter">
           {FILTERS.map(([value, label]) => (
@@ -180,7 +251,7 @@ export default function ProspectsPage() {
           )}
           <div className="relative lg:w-72">
             <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, handle, product" aria-label="Search prospects" className="h-10 w-full rounded-lg border-0 bg-white pl-9 pr-3 text-[13.5px] ring-1 ring-inset ring-rule placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand-900" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={features ? "Search name, email, product" : "Search name, handle, product"} aria-label="Search prospects" className="h-10 w-full rounded-lg border-0 bg-white pl-9 pr-3 text-[13.5px] ring-1 ring-inset ring-rule placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand-900" />
           </div>
         </div>
       </div>
@@ -200,7 +271,8 @@ export default function ProspectsPage() {
       )}
 
       <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* relative: keeps the hidden "More" heading inside, or the whole page scrolls sideways on a phone */}
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[900px] text-left text-[13.5px]">
             <thead>
               <tr className="border-b border-rule bg-paper text-[11.5px] font-semibold uppercase tracking-[0.06em] text-ink-faint">
@@ -219,6 +291,13 @@ export default function ProspectsPage() {
             <tbody className={`divide-y divide-rule ${isFetching && !isLoading ? "opacity-60" : ""}`}>
               {isLoading ? (
                 Array.from({ length: 6 }).map((_, i) => <tr key={i}><td colSpan={6} className="px-5 py-3"><Skeleton className="h-10" /></td></tr>)
+              ) : isError && !isFetching ? (
+                <tr><td colSpan={6}>
+                  <EmptyState icon={<Target size={20} />} title="Couldn't load prospects">
+                    <p className="mb-3">{errorText(error, "Check your connection and try again.")}</p>
+                    <Btn size="sm" variant="secondary" onClick={() => refetch()}>Try again</Btn>
+                  </EmptyState>
+                </td></tr>
               ) : !rows.length ? (
                 <tr><td colSpan={6}>
                   <EmptyState icon={<Target size={20} />} title={allTotal ? "None match" : "No prospects yet"}>
@@ -232,9 +311,14 @@ export default function ProspectsPage() {
                       <td className="py-3 pl-5" onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${p.businessName}`} checked={selected.has(p.id)} onChange={() => toggle(p.id)} className="h-4 w-4 cursor-pointer accent-brand-900" /></td>
                     )}
                     <td className="px-4 py-3">
-                      <p className="max-w-[260px] truncate font-semibold text-ink">{p.businessName}</p>
+                      <div className="flex max-w-[260px] items-center gap-2">
+                        {/* A real button, so the panel opens from the keyboard too */}
+                        <button type="button" onClick={(e) => { e.stopPropagation(); setOpen({ id: p.id }); }} className="min-w-0 cursor-pointer truncate rounded text-left font-semibold text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-900">{p.businessName}</button>
+                        {p.newReply && <Pill tone="orange" dot>New reply</Pill>}
+                      </div>
+                      {features?.countryAndType && <Market p={p} />}
                       <p className="max-w-[260px] truncate text-[12.5px] text-ink-soft">
-                        {[p.contactName, p.instagram && p.businessName !== `@${p.instagram}` && `@${p.instagram}`, p.product, p.location].filter(Boolean).join(" · ")}
+                        {[p.contactName, p.instagram && p.businessName !== `@${p.instagram}` && `@${p.instagram}`, p.product, !repeatsMarket(p) && p.location].filter(Boolean).join(" · ")}
                       </p>
                       <p className="text-[11.5px] text-ink-faint">{p.explee && <span className="mr-1 inline-flex items-center gap-0.5 font-semibold text-attention-deep"><Flame size={11} />Explee hot lead ·</span>}{p.kind === "buyer" ? "Buyer" : "Seller"} · {sourceLabel(p.source)}{p.contactedAt ? ` · contacted ${formatDate(p.contactedAt)}${p.contactedVia ? ` on ${p.contactedVia}` : ""}` : ""}</p>
                     </td>
@@ -276,12 +360,62 @@ export default function ProspectsPage() {
           </div>
         )}
       </Card>
+    </>
+  );
+
+  return (
+    <>
+      <PageHeader
+        title="Prospects"
+        description="Businesses to bring onto TradelyX. Each is contacted one at a time with a prepared message, never in bulk: mass messages get Instagram and WhatsApp accounts blocked."
+        actions={
+          isStaff && view === "list" && (
+            <div className="flex flex-wrap gap-2">
+              <CheckExplee />
+              <Btn icon={<Plus size={16} />} onClick={() => setAdding(true)}>Add prospects</Btn>
+            </div>
+          )
+        }
+      />
+
+      {isStaff && features?.replies && (
+        <div className="mb-5 overflow-x-auto">
+          <Tabs
+            value={view}
+            onChange={(v) => setParams(v === "unmatched" ? { view: v } : {})}
+            items={[
+              { value: "list", label: "Prospects" },
+              { value: "unmatched", label: "Unmatched replies", count: stats?.unmatchedReplies },
+            ]}
+          />
+        </div>
+      )}
+
+      {view === "loading" ? <Skeleton className="h-40 rounded-xl" /> : view === "unmatched" ? <UnmatchedReplies canEdit={canEdit} onOpen={(id) => setOpen({ id })} /> : list()}
 
       {adding && <AddProspects onClose={() => setAdding(false)} />}
-      {open && <ProspectDrawer id={open.id} initialChannel={open.channel} onClose={() => setOpen(null)} />}
+      {open && <ProspectDrawer key={open.id} id={open.id} initialChannel={open.channel} onClose={() => setOpen(null)} />}
     </>
   );
 }
+
+/** "United Kingdom · Leeds · Importer": which market, before anything else about them */
+function Market({ p }: { p: Prospect }) {
+  return (
+    <p className="max-w-[260px] text-[12.5px] text-ink">
+      {p.country ? <span className="font-semibold">{countryName(p.country)}</span> : <span className="text-ink-faint">Country not set</span>}
+      {p.country && p.countrySource === "phone" && <span className="text-[11.5px] text-ink-soft"> (from phone number)</span>}
+      {p.city && ` · ${p.city}`}
+      {p.businessType && ` · ${BUSINESS_TYPES[p.businessType] ?? p.businessType}`}
+    </p>
+  );
+}
+
+/** Their location says only what the country or city already does */
+const repeatsMarket = (p: Prospect) => {
+  const place = p.location?.trim().toLowerCase();
+  return !!place && (place === p.city?.toLowerCase() || (!!p.country && place === countryName(p.country).toLowerCase()));
+};
 
 /** Hot leads arrive from Explee every 10 minutes on their own; this fetches them now. */
 function CheckExplee() {
@@ -291,173 +425,13 @@ function CheckExplee() {
       const { data } = await sync().unwrap();
       const fresh = data.added + data.linked;
       toast.success(fresh ? `${fresh} new hot lead${fresh === 1 ? "" : "s"} from Explee.` : "No new hot leads from Explee.", { position: "top-right" });
-    } catch (err: any) {
-      toast.error(err?.data?.error || "Couldn't reach Explee", { position: "top-right" });
+    } catch (err) {
+      toast.error(errorText(err, "Couldn't reach Explee"), { position: "top-right" });
     }
   };
   return (
     <Btn variant="secondary" icon={<Flame size={16} />} onClick={run} loading={isLoading}>
       Check Explee now
     </Btn>
-  );
-}
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_RE = /^\+?[\d\s().-]{10,}$/;
-const HANDLE_RE = /(instagram\.com\/|^@)/i;
-
-/**
- * One business per line, cells separated by commas or tabs. Each cell is
- * recognised by what it looks like (email, phone, Instagram handle or link),
- * so the order doesn't matter; the remaining text fills name, product and
- * location in that order.
- */
-function parseLines(text: string): ImportRow[] {
-  return text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const row: ImportRow = {};
-      const words: string[] = [];
-      for (const cell of line.split(/\t|,/).map((c) => c.trim()).filter(Boolean)) {
-        if (EMAIL_RE.test(cell)) row.email = cell;
-        else if (HANDLE_RE.test(cell)) row.instagram = cell;
-        else if (PHONE_RE.test(cell) && cell.replace(/\D/g, "").length >= 10) row.phone = cell;
-        else words.push(cell);
-      }
-      // A lone bare handle like "kano_grains"
-      if (!row.instagram && !row.phone && !row.email && words.length === 1 && /^[a-z0-9._]{2,30}$/i.test(words[0]) && /[._\d]/.test(words[0])) {
-        row.instagram = words.shift();
-      }
-      [row.businessName, row.product, row.location] = words;
-      return row;
-    });
-}
-
-const EMPTY = { businessName: "", instagram: "", phone: "", email: "", product: "", location: "" };
-
-function AddProspects({ onClose }: { onClose: () => void }) {
-  const [mode, setMode] = useState<"one" | "paste">("one");
-  const [one, setOne] = useState(EMPTY);
-  const [text, setText] = useState("");
-  const [kind, setKind] = useState<"seller" | "buyer">("seller");
-  const [importSource, setImportSource] = useState<ProspectSource>("instagram");
-  const [assignedTo, setAssignedTo] = useState("");
-  const [result, setResult] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const { data: assignees } = useGetAssigneesQuery();
-  const [save, { isLoading }] = useImportProspectsMutation();
-  const pasted = useMemo(() => parseLines(text), [text]);
-  const rows: ImportRow[] = mode === "one" ? (one.businessName.trim() || one.instagram.trim() ? [one] : []) : pasted;
-
-  const submit = async () => {
-    setProblem(null);
-    try {
-      const { data } = await save({ rows: rows.map((r) => ({ ...r, kind, source: importSource })), assignedTo: assignedTo || null }).unwrap();
-      setResult(
-        [
-          `${data.added} added`,
-          data.duplicates ? `${data.duplicates} already in the list` : "",
-          data.alreadyUsers ? `${data.alreadyUsers} already on TradelyX (marked, no need to contact)` : "",
-          data.skipped.length ? `${data.skipped.length} skipped: ${data.skipped.slice(0, 3).map((s) => `line ${s.row} (${s.reason})`).join("; ")}` : "",
-        ].filter(Boolean).join(" · ")
-      );
-      setText("");
-      setOne(EMPTY);
-    } catch (err: any) {
-      setProblem(err?.data?.error || "Could not add them. Try again.");
-    }
-  };
-
-  return (
-    <Drawer
-      open
-      onClose={onClose}
-      title="Add prospects"
-      subtitle="Businesses you've found on Instagram, in directories or at events"
-      footer={
-        <div className="flex justify-end gap-2">
-          <Btn variant="secondary" onClick={onClose}>Done</Btn>
-          <Btn onClick={submit} loading={isLoading} disabled={!rows.length}>{mode === "one" ? "Add business" : `Add ${rows.length || ""}`}</Btn>
-        </div>
-      }
-    >
-      {problem && <p role="alert" className="mb-4 rounded-lg bg-danger-soft px-3 py-2.5 text-[13px] font-medium text-danger-deep">{problem}</p>}
-      {result && <p role="status" className="mb-4 rounded-lg bg-brand-50 px-3 py-2.5 text-[13px] text-brand-950">{result}</p>}
-
-      <div className="mb-4 flex gap-1.5">
-        {([["one", "One business"], ["paste", "Paste a list"]] as const).map(([m, label]) => (
-          <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m} className={`cursor-pointer rounded-full px-3 py-1.5 text-[12.5px] font-semibold ${mode === m ? "bg-brand-950 text-white" : "bg-white text-ink-soft ring-1 ring-inset ring-rule hover:text-ink"}`}>
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {mode === "one" ? (
-        <div className="grid grid-cols-2 gap-3">
-          {([
-            ["businessName", "Business name", "Kano Grains", "text"],
-            ["instagram", "Instagram", "@kano_grains or link", "text"],
-            ["phone", "Phone / WhatsApp", "0803 123 4567", "tel"],
-            ["email", "Email", "info@business.com", "email"],
-            ["product", "Product", "sesame", "text"],
-            ["location", "Location", "Kano", "text"],
-          ] as const).map(([key, label, placeholder, type]) => (
-            <label key={key} className="block text-[12.5px] font-semibold text-ink">
-              {label}
-              <input
-                type={type}
-                value={one[key]}
-                onChange={(e) => setOne({ ...one, [key]: e.target.value })}
-                placeholder={placeholder}
-                className="mt-1 h-9 w-full rounded-lg border-0 bg-white px-3 text-[13.5px] font-normal ring-1 ring-inset ring-rule focus:outline-none focus:ring-2 focus:ring-brand-900"
-              />
-            </label>
-          ))}
-          <p className="col-span-2 text-[12px] text-ink-faint">Add at least the name or Instagram, and one way to reach them.</p>
-        </div>
-      ) : (
-      <>
-      <label htmlFor="prospect-lines" className="mb-1.5 block text-[13px] font-semibold text-ink">One business per line</label>
-      <p className="mb-2 text-[12px] text-ink-soft">
-        Separate details with commas, or paste rows from a spreadsheet. Phones, emails and Instagram handles are recognised wherever they are; other text fills name, product and location in that order. Check each one afterwards in its panel.
-      </p>
-      <textarea
-        id="prospect-lines"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        rows={9}
-        placeholder={"Kano Grains, @kano_grains, 0803 123 4567, sesame, Kano\nAbuja Agro, ginger, 0809 222 1111, info@abujaagro.com\nhttps://instagram.com/ginger_hub_ng"}
-        className="w-full rounded-lg border-0 bg-white p-3 font-mono text-[12.5px] text-ink shadow-sm ring-1 ring-inset ring-rule focus:outline-none focus:ring-2 focus:ring-brand-900"
-      />
-      <p className="mt-1 text-[12px] text-ink-faint">{rows.length} {rows.length === 1 ? "business" : "businesses"} found. Duplicates and existing TradelyX accounts are detected automatically.</p>
-      </>
-      )}
-
-      <div className="mt-5 grid grid-cols-2 gap-3">
-        <label className="text-[13px] font-semibold text-ink">
-          They are
-          <select value={kind} onChange={(e) => setKind(e.target.value as "seller" | "buyer")} className="mt-1.5 h-10 w-full cursor-pointer rounded-lg border-0 bg-white px-3 text-[13px] font-normal ring-1 ring-inset ring-rule">
-            <option value="seller">Sellers (suppliers)</option>
-            <option value="buyer">Buyers</option>
-          </select>
-        </label>
-        <label className="text-[13px] font-semibold text-ink">
-          Found on
-          <select value={importSource} onChange={(e) => setImportSource(e.target.value as ProspectSource)} className="mt-1.5 h-10 w-full cursor-pointer rounded-lg border-0 bg-white px-3 text-[13px] font-normal ring-1 ring-inset ring-rule">
-            {Object.entries(MANUAL_SOURCES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
-        <label className="text-[13px] font-semibold text-ink">
-          Give them to
-          <select value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} className="mt-1.5 h-10 w-full cursor-pointer rounded-lg border-0 bg-white px-3 text-[13px] font-normal ring-1 ring-inset ring-rule">
-            <option value="">Nobody yet</option>
-            {assignees?.map((a) => <option key={a.id} value={a.id}>{a.name}{a.role === "admin" || a.role === "country_admin" ? " (staff)" : " (agent)"}</option>)}
-          </select>
-        </label>
-      </div>
-      <p className="mt-3 text-[12px] text-ink-faint">Prospects given to an agent carry the agent's referral code in the sign-up link, so the agent is credited.</p>
-    </Drawer>
   );
 }

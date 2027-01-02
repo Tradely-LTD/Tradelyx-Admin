@@ -8,7 +8,8 @@ import { useGetKycSubmissionsQuery } from "@/pages/kyc/kyc-api";
 import { useGetAgentsQuery } from "@/pages/agents/agents-api";
 import { findHub, findMenuItem, getMenuGroups, isStaffRole } from "./menuItems";
 import { useGetAttentionQuery } from "@/pages/attention/attention-api";
-import { can, canManageOutreach, canReviewConversations, useGetMyAccessQuery } from "@/pages/staff/staff-api";
+import { useGetProspectStatsQuery } from "@/pages/prospects/prospects-api";
+import { can, canManageOutreach, canReviewConversations, canSee, useGetMyAccessQuery } from "@/pages/staff/staff-api";
 import { conversationsApi, useGetConversationReviewSummaryQuery } from "@/pages/conversations/conversations-api";
 import { useGetLeadReviewMeQuery } from "@/pages/lead-review/lead-review-api";
 import { initials } from "./kit";
@@ -38,6 +39,9 @@ const Layout = () => {
   const { data: applied } = useGetAgentsQuery("applied", { skip: role !== "admin" || !can(access, "growth"), pollingInterval: 300_000 });
   const { data: attention } = useGetAttentionQuery(undefined, { skip: role !== "admin" && role !== "country_admin", pollingInterval: 300_000 });
   const needsAttention = Object.values(attention?.data ?? {}).reduce((sum, list) => sum + (list?.total ?? 0), 0);
+  // Prospects with a new email reply: an agent's own, or everyone's for staff who can open Growth
+  const seesProspects = role === "agent" || ((role === "admin" || role === "country_admin") && access !== undefined && canSee(access, "growth"));
+  const { data: prospectStats } = useGetProspectStatsQuery(undefined, { skip: !seesProspects, pollingInterval: 120_000 });
   // Conversation review: only for admins holding it by name. The menu item
   // appears only once the summary loads, so with the feature switched off
   // (404) or the permission refused (403) there is no trace of it; polling
@@ -62,7 +66,7 @@ const Layout = () => {
   // Automated contact: admins holding "outreach" by name. The page itself
   // checks again and treats any 403 as no access.
   const groups = getMenuGroups(role, access, reviewer && reviewOn, leadReview?.access === true, canManageOutreach(role, access));
-  const badges = { kycPending: kyc?.pagination?.total ?? 0, agentsApplied: applied?.data.length ?? 0, conversationsNew: reviewSummary?.newCount ?? 0, attention: needsAttention };
+  const badges = { kycPending: kyc?.pagination?.total ?? 0, agentsApplied: applied?.data.length ?? 0, conversationsNew: reviewSummary?.newCount ?? 0, attention: needsAttention, prospectReplies: prospectStats?.newReplies ?? 0 };
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
 

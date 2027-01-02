@@ -15,7 +15,7 @@ export const signupLink = (p: Prospect, channel: "instagram" | "whatsapp" | "ema
   return `${WEB}/register?${params.toString()}`;
 };
 
-const what = (p: Prospect) => p.product?.trim() || (p.kind === "seller" ? "your products" : "what you source");
+const what = (p: Prospect) => p.product?.trim() || (p.kind === "seller" ? "your products" : "agro commodities");
 
 /** Email: the same message, with a subject and a sign-off */
 export const emailSubject = (p: Prospect) =>

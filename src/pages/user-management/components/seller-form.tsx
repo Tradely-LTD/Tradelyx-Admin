@@ -347,7 +347,7 @@ function SellerProfileForm({ id, onClose }: SellerProfileFormProps) {
                 <Input
                   type="text"
                   label="Company Registration Number"
-                  placeholder="Eg: Business Registration/CAC/LLC Registration Number"
+                  placeholder="The number on the company's registration certificate"
                   error={errors.registrationNumber?.message}
                   {...field}
                   value={field.value ?? ""}

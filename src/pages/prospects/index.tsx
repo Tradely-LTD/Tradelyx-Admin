@@ -87,6 +87,16 @@ export default function ProspectsPage() {
     setSelected(new Set());
   };
 
+  // Says so when it didn't save: the row would otherwise just keep its old status
+  const changeStatus = async (id: string, next: ProspectStatus) => {
+    try {
+      await update({ id, status: next }).unwrap();
+      toast.success(`Marked as ${STATUS[next].label.toLowerCase()}`, { position: "top-right" });
+    } catch (err) {
+      toast.error((err as { data?: { error?: string } })?.data?.error || "The status wasn't saved. Try again.", { position: "top-right" });
+    }
+  };
+
   const toggle = (id: string) =>
     setSelected((cur) => {
       const next = new Set(cur);
@@ -246,10 +256,10 @@ export default function ProspectsPage() {
                       {p.status !== "signed_up" && p.status !== "already_user" && (
                         <TableDropdown
                           items={[
-                            { label: "They replied", icon: <Check size={16} />, action: () => update({ id: p.id, status: "replied" }) },
-                            { label: "Demo scheduled", icon: <Check size={16} />, action: () => update({ id: p.id, status: "demo_scheduled" }) },
-                            { label: "Not interested", icon: <Target size={16} />, action: () => update({ id: p.id, status: "not_interested" }) },
-                            { label: "Back to new", icon: <Target size={16} />, action: () => update({ id: p.id, status: "new" }) },
+                            { label: "They replied", icon: <Check size={16} />, action: () => changeStatus(p.id, "replied") },
+                            { label: "Demo scheduled", icon: <Check size={16} />, action: () => changeStatus(p.id, "demo_scheduled") },
+                            { label: "Not interested", icon: <Target size={16} />, action: () => changeStatus(p.id, "not_interested") },
+                            { label: "Back to new", icon: <Target size={16} />, action: () => changeStatus(p.id, "new") },
                           ]}
                         />
                       )}

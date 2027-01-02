@@ -25,13 +25,20 @@ export type PlanRow = {
   rank: number;
   pricePrefix: string | null;
   visible: boolean;
+  /** The 3-month price is not shown or sold online; staff can still grant that length */
+  quarterOnRequest: boolean;
   sortOrder: number;
   createdAt: string;
   updatedAt: string;
   updatedBy: string | null;
 };
 
-export type PriceRow = { id: string; planId: string; currency: Currency; period: "year" | "month"; amount: string; updatedAt: string; updatedBy: string | null };
+/** Plan lengths on sale. `quarter` is always written "3 months" */
+export type BillingPeriod = "year" | "quarter";
+/** Monthly prices are stored but not sold until auto-renew (Phase 3) */
+export type PricePeriod = BillingPeriod | "month";
+
+export type PriceRow = { id: string; planId: string; currency: Currency; period: PricePeriod; amount: string; updatedAt: string; updatedBy: string | null };
 
 export type FeatureRow = {
   id: string;
@@ -123,7 +130,7 @@ export type PlanInput = {
   sortOrder?: number;
 };
 
-export type PlanPatch = Partial<Pick<PlanRow, "name" | "description" | "rank" | "pricePrefix" | "visible" | "sortOrder">>;
+export type PlanPatch = Partial<Pick<PlanRow, "name" | "description" | "rank" | "pricePrefix" | "visible" | "quarterOnRequest" | "sortOrder">>;
 
 export type FeatureInput = { key: string; name: string; description?: string | null; status: "live" | "coming_soon"; sortOrder?: number };
 export type FeaturePatch = Partial<Pick<FeatureRow, "name" | "description" | "status" | "sortOrder">>;
@@ -192,9 +199,10 @@ export const pricingApi = baseApi.injectEndpoints({
       transformResponse: (r: { data: { deleted: true } }) => r.data,
       invalidatesTags: afterCatalogWrite,
     }),
-    setPlanPrices: builder.mutation<{ currency: Currency; period: "year" | "month"; amount: number }[], { id: string; prices: { currency: Currency; period: "year" | "month"; amount: number }[]; reason: string }>({
+    /** A null amount takes a 3-month price off sale; the other lengths always need a number */
+    setPlanPrices: builder.mutation<{ currency: Currency; period: PricePeriod; amount: number | null }[], { id: string; prices: { currency: Currency; period: PricePeriod; amount: number | null }[]; reason: string }>({
       query: ({ id, prices, reason }) => ({ url: `${BASE}/plans/${encodeURIComponent(id)}/prices`, method: Methods.Put, body: { prices, reason } }),
-      transformResponse: (r: { data: { currency: Currency; period: "year" | "month"; amount: number }[] }) => r.data,
+      transformResponse: (r: { data: { currency: Currency; period: PricePeriod; amount: number | null }[] }) => r.data,
       invalidatesTags: afterCatalogWrite,
     }),
     setPlanFeatures: builder.mutation<{ affected: number; features: string[] }, { id: string; featureIds: string[]; expectAffected: number; reason: string }>({

@@ -3,8 +3,8 @@ import { toast } from "react-toastify";
 
 import { Skeleton } from "@/common/ui/kit";
 import { type Currency, codeOf, failureOf, messageOf, money, parseAmount } from "@/pages/pricing/format";
-import { AUDIENCE_LABEL, GRANT_REASONS, type GrantReason } from "@/pages/pricing/labels";
-import { type PlanRow, useGetMembershipCatalogQuery } from "@/pages/pricing/pricing-api";
+import { AUDIENCE_LABEL, GRANT_REASONS, type GrantReason, periodLabel } from "@/pages/pricing/labels";
+import { type BillingPeriod, type PlanRow, useGetMembershipCatalogQuery } from "@/pages/pricing/pricing-api";
 import { priceOf, sortPlans } from "@/pages/pricing/catalog";
 import { Field, Notice, ReasonDialog, inputCls, textareaCls } from "@/pages/pricing/ui";
 import { type MemberDetail, useGetGrantQuoteQuery, useGrantPlanMutation } from "./memberships-api";
@@ -12,16 +12,18 @@ import { joiningFeeDue } from "./refunds";
 import { LinesTable } from "./receipt-view";
 
 /**
- * Manual grant (criterion 45): activate a plan by hand, for one year from
- * now. A bank-transfer grant records the payment and issues a receipt, so
+ * Manual grant (criterion 45): activate a plan by hand, for 1 year or
+ * 3 months from now. A bank-transfer grant records the payment and issues a receipt, so
  * the amount received must equal the quote (plan + joining fee if due +
  * VAT); the other reasons record no money and no receipt.
  */
 export default function GrantDialog({ open, detail, onClose }: { open: boolean; detail: MemberDetail; onClose: () => void }) {
   const { data: catalog, isLoading: loadingCatalog } = useGetMembershipCatalogQuery(undefined, { skip: !open });
   const member = detail.member;
-  const defaultCurrency: Currency = member.country?.toUpperCase() === "NG" ? "NGN" : "USD";
+  // Members hold either the code or the full name of their country
+  const defaultCurrency: Currency = ["NG", "NIGERIA"].includes(member.country?.trim().toUpperCase() ?? "") ? "NGN" : "USD";
   const [planId, setPlanId] = useState("");
+  const [period, setPeriod] = useState<BillingPeriod>("year");
   const [grantReason, setGrantReason] = useState<GrantReason>("bank_transfer");
   const [currency, setCurrency] = useState<Currency>(defaultCurrency);
   const [reference, setReference] = useState("");
@@ -33,6 +35,7 @@ export default function GrantDialog({ open, detail, onClose }: { open: boolean; 
   useEffect(() => {
     if (!open) return;
     setPlanId("");
+    setPeriod("year");
     setGrantReason("bank_transfer");
     setCurrency(defaultCurrency);
     setReference("");
@@ -47,16 +50,22 @@ export default function GrantDialog({ open, detail, onClose }: { open: boolean; 
   const plan: PlanRow | undefined = plans.find((p) => p.id === planId);
   const sideTaken = plan ? heldSides.has(plan.audience) : false;
 
-  const { data: quote, isFetching: quoting, error: quoteError } = useGetGrantQuoteQuery({ userId: member.id, planId, currency }, { skip: !open || !planId || sideTaken });
+  // "On request" lengths can be granted too; only a length with no price can't
+  const sold = (p: BillingPeriod) => !!catalog && !!plan && priceOf(catalog, plan.id, currency, p) !== null;
+  const noPrice = !!plan && !sold(period);
+
+  const { data: quote, isFetching: quoting, error: quoteError } = useGetGrantQuoteQuery({ userId: member.id, planId, period, currency }, { skip: !open || !planId || sideTaken || noPrice });
   const bank = grantReason === "bank_transfer";
   const amount = parseAmount(received);
   const mismatch = bank && quote && amount !== null && Math.abs(amount - quote.total) > 0.005;
-  const valid = !!plan && !sideTaken && (!bank || (reference.trim().length > 0 && amount !== null && !!quote && !mismatch));
+  const valid = !!plan && !sideTaken && !noPrice && (!bank || (reference.trim().length > 0 && amount !== null && !!quote && !mismatch));
   // Say what is still missing, so a greyed-out button never looks like a save
   const blockedHint = !plan
     ? "Choose a plan."
     : sideTaken
       ? "They already hold a plan of this type."
+      : noPrice
+        ? `${plan.name} has no ${periodLabel(period)} price in ${currency}.`
       : bank && !quote
         ? quoteError ? "The total could not be worked out. Close and try again." : "Working out the total…"
         : bank && !reference.trim()
@@ -71,7 +80,7 @@ export default function GrantDialog({ open, detail, onClose }: { open: boolean; 
     <ReasonDialog
       open={open}
       title={`Grant a plan to ${member.name || member.email || "this member"}`}
-      subtitle="Starts now and runs for one year. The member is emailed."
+      subtitle={`Starts now and runs for ${periodLabel(period)}. The member is emailed.`}
       confirmLabel={bank && quote ? `Grant and issue receipt for ${money(quote.total, quote.currency)}` : "Grant plan"}
       width="max-w-2xl"
       loading={isLoading}
@@ -85,6 +94,7 @@ export default function GrantDialog({ open, detail, onClose }: { open: boolean; 
           const r = await grant({
             userId: member.id,
             planId: plan.id,
+            period,
             grantReason,
             currency,
             ...(bank ? { reference: reference.trim(), amountReceived: amount as number } : {}),
@@ -112,12 +122,31 @@ export default function GrantDialog({ open, detail, onClose }: { open: boolean; 
                 <option key={p.id} value={p.id}>
                   {AUDIENCE_LABEL[p.audience]}: {p.name}
                   {!p.visible ? " (hidden)" : ""}
-                  {catalog ? ` · ${money(priceOf(catalog, p.id, currency) ?? 0, currency)}` : ""}
+                  {catalog ? ` · ${money(priceOf(catalog, p.id, currency) ?? 0, currency)} a year` : ""}
                   {heldSides.has(p.audience) ? " · side already held" : ""}
                 </option>
               ))}
             </select>
           </Field>
+
+          <fieldset>
+            <legend className="text-[13px] font-semibold text-ink">Length</legend>
+            <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
+              {(["year", "quarter"] as const).map((p) => {
+                const off = !!plan && !sold(p);
+                const amountOf = catalog && plan ? priceOf(catalog, plan.id, currency, p) : null;
+                return (
+                  <label key={p} className={`flex gap-2.5 rounded-lg px-3 py-2.5 ring-1 ring-inset ${off ? "cursor-not-allowed opacity-60" : "cursor-pointer"} ${period === p ? "bg-brand-50 ring-brand-900" : "ring-rule hover:bg-paper"}`}>
+                    <input type="radio" name="grant-period" className="mt-1 accent-brand-900" checked={period === p} disabled={off} onChange={() => setPeriod(p)} />
+                    <span>
+                      <span className="block text-[13.5px] font-semibold text-ink">{periodLabel(p)}</span>
+                      <span className="tnum block text-[12px] text-ink-soft">{off ? `No price in ${currency}` : amountOf !== null ? `${money(amountOf, currency)} before VAT` : "Choose a plan first"}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
 
           <fieldset>
             <legend className="text-[13px] font-semibold text-ink">Why</legend>
@@ -141,7 +170,7 @@ export default function GrantDialog({ open, detail, onClose }: { open: boolean; 
             </select>
           </Field>
 
-          {plan && !sideTaken && (
+          {plan && !sideTaken && !noPrice && (
             <div className="rounded-xl bg-paper p-3.5">
               <p className="eyebrow mb-2">{bank ? "They must have paid" : "What a paid purchase would cost (not charged)"}</p>
               {quoting ? (

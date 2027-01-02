@@ -1,4 +1,4 @@
-import type { MembershipAccount, PaymentRow } from "./memberships-api";
+import type { MembershipAccount, PaymentRow, SubscriptionRow } from "./memberships-api";
 
 /**
  * Money rules the member pages show before staff confirm. They mirror the
@@ -23,6 +23,25 @@ export const refundableOf = (payment: PaymentRow, all: PaymentRow[]) => {
     total: Math.max(round2(Number(payment.total) - sum("total")), 0),
     refunds,
   };
+};
+
+/**
+ * The part of a plan payment for days not used yet: what staff would usually
+ * give back in a partial refund. Uses the plan's own dates, so a 3-month plan
+ * is shared over its 3 months and a yearly one over its year. Null when the
+ * plan is over or nothing is left to refund.
+ */
+export const unusedOf = (payment: PaymentRow, all: PaymentRow[], sub: Pick<SubscriptionRow, "status" | "startsAt" | "endsAt"> | null | undefined, now = new Date()) => {
+  if (!sub || sub.status === "ended") return null;
+  const DAY = 86_400_000;
+  const start = new Date(sub.startsAt).getTime();
+  const end = new Date(sub.endsAt).getTime();
+  const days = Math.round((end - start) / DAY);
+  const daysLeft = Math.min(Math.max(Math.floor((end - now.getTime()) / DAY), 0), days);
+  if (days <= 0 || daysLeft === 0) return null;
+  const planNet = Number(payment.planAmount) - Number(payment.creditAmount) - Number(payment.discountAmount);
+  const amount = Math.min(round2((planNet * daysLeft) / days), refundableOf(payment, all).plan);
+  return amount > 0 ? { amount, daysLeft, days } : null;
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
